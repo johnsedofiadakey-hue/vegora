@@ -35,6 +35,25 @@ export function createRateLimiter({ limit, windowMs, maxKeys = 5000 }: { limit: 
   };
 }
 
+/**
+ * Counts wrong answers from everybody together. When too many arrive in a window, callers are asked to
+ * wait. Unlike the per-caller limiter this cannot be dodged by pretending to be a different visitor.
+ */
+export function createMissBudget({ limit, windowMs }: { limit: number; windowMs: number }) {
+  let count = 0;
+  let resetAt = 0;
+  return {
+    /** Seconds to wait, or 0 when guessing may continue. */
+    blockedFor(now = Date.now()): number {
+      return now < resetAt && count >= limit ? Math.max(1, Math.ceil((resetAt - now) / 1000)) : 0;
+    },
+    miss(now = Date.now()) {
+      if (now >= resetAt) { count = 0; resetAt = now + windowMs; }
+      count += 1;
+    },
+  };
+}
+
 /** The caller's address as reported by the platform. A client can add to this header, so treat it as best effort. */
 export function clientAddress(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();

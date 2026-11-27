@@ -3,6 +3,7 @@ import { jsonError, readJson, HttpError } from "@/lib/server/http";
 import { failInitialization, parseCheckoutInput, reserveOrder, markOrderInitialized } from "@/lib/server/orders";
 import { initializePaystack } from "@/lib/server/paystack";
 import { clientAddress, createRateLimiter, rateLimited } from "@/lib/server/rate-limit";
+import { voucherMisses } from "@/lib/server/voucher-brake";
 
 export const runtime = "nodejs";
 
@@ -24,6 +25,8 @@ export async function POST(request: Request) {
     if (input.voucherCode) {
       const voucherTry = perCallerVoucher.check(clientAddress(request));
       if (!voucherTry.ok) return rateLimited(voucherTry.retryAfterSeconds);
+      const wait = voucherMisses.blockedFor();
+      if (wait) return rateLimited(wait);
     }
     if (input.paymentMethod === "cash_on_delivery") {
       const codTry = perCallerCod.check(clientAddress(request));

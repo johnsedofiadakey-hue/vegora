@@ -5,7 +5,8 @@ import { createVouchers, getVoucherSettings, listVouchers } from "@/lib/server/v
 
 export const runtime = "nodejs";
 
-const perAdmin = createRateLimiter({ limit: 10, windowMs: 60_000 });
+// Typing your own codes means the odd mistake, so this leaves room for a few tries.
+const perAdmin = createRateLimiter({ limit: 20, windowMs: 60_000 });
 
 export async function GET(request: Request) {
   try {

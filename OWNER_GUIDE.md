@@ -188,18 +188,19 @@ A round green WhatsApp button floats in the bottom corner of every shop page. Ta
 
 Open **Vouchers** in the menu. Vouchers are **off until you switch them on**.
 
-1. **Settings.** Tick the switch to turn vouchers on or off for the whole shop. Set the **highest percentage allowed**. It is a safety limit: you cannot make a voucher above it, and any voucher already above it stops working.
-2. **Make vouchers.** Write a private note (for example "Ama, Instagram giveaway"), choose the percentage, how many numbers to make, how many times each can be used, and the last day. You can also set a first day, the smallest order allowed, and the most a voucher can take off. The system makes the numbers (like `7K2M-9QXA-4BCD`). You cannot pick your own, so nobody can guess them.
-3. **Give each number to one customer.** Use **Copy** to paste it into WhatsApp or a message.
-4. **The customer** types the number in the "Have a voucher?" box on the checkout page. The percentage comes off the clothes (never the delivery) and they see the new total before paying.
-5. **Your list** shows each voucher: how many times it was used, how many are waiting for payment, and its last day. You can **turn off**, **change the last day**, or **delete** (only if it was never used). The percentage can never be changed: turn it off and make a new one.
+1. **Settings.** Tick the switch to turn vouchers on or off for the whole shop. Set the **highest percentage allowed**. It is a safety limit: you cannot make a voucher above it, and any voucher already above it stops working. To give 40%, set this to at least 40 first. It can never be above 50.
+2. **Make a voucher.** In **Your own code** type the code you want, for example `XMAS2026` (5 to 20 letters and numbers; very easy ones like `12345` are refused). Or leave it empty and the system makes one that is hard to guess. Then write a private note, choose the **percentage**, how many times it can be used **in total**, how many times **per phone number**, and the **last day**. You can also set a first day, the smallest order, and the most it can take off. Read the sentence above the button, then press **Make voucher**.
+3. **Share the code** with **Copy**.
+4. **The customer** types it in the "Have a voucher?" box at checkout (capitals or small letters, both work). The percentage comes off the clothes (never the delivery) and they see the new total before paying.
+5. **Your list** shows each voucher: how many times it was used, how many are waiting for payment, and its last day. You can **turn off**, **change the last day**, or **delete** (only if it was never used). **The percentage can never be changed.** If you made a mistake and nobody has used it, delete it and make it again with the same code. If it has been used, turn it off and make a new code.
 
 Rules that protect you:
 - One voucher per order. The discount never touches delivery.
 - If a payment fails or the checkout times out, the use is given back automatically.
-- "Times per phone number" stops one number using it twice, but a person can use a different phone number. For vouchers you hand out one by one, keep **1 use each** (the default) and a short last day.
+- **A code you make up can be guessed or passed around.** Set a sensible number of uses, a last day, and, for big discounts, a smallest order or a most-it-can-take-off amount. For a code meant for one person, let the system make it and keep 1 use.
+- "Times per phone number" stops one number using it twice, but a person can use a different phone number.
+- If many wrong codes are tried, the shop pauses voucher checks for up to ten minutes. Customers can still order without a voucher.
 - Every voucher action is logged for your developer.
-- Never post a voucher number publicly unless you mean it for everyone. If one leaks, turn it off.
 
 ## Before checkout can open
 

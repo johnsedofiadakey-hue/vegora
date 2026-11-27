@@ -5,6 +5,7 @@ import type { CheckoutConfig, DeliveryZone } from "./checkout-config";
 import { storeDb } from "./firebase-admin";
 import { HttpError } from "./http";
 import { forgetMemo } from "./memo";
+import { voucherMisses } from "./voucher-brake";
 import { readStoredProduct, type StoredProduct } from "./products";
 import type { PaystackVerification } from "./paystack";
 import { paymentAction, type OrderStatus } from "./payment-policy";
@@ -12,7 +13,7 @@ import { paymentConfig } from "./checkout-config";
 import { verifyPaystack } from "./paystack";
 import { placeholderEmail } from "../contact";
 import { codHoldUntil, codNeverExpires, codProblem, maxOpenCodPerPhone, parsePaymentMethod, type PaymentMethod } from "../payment-method";
-import { computeDiscount, normalizeVoucherCode, voucherMessage, voucherProblem } from "../voucher";
+import { computeDiscount, normalizeVoucherCode, voucherCandidates, voucherMessage, voucherProblem } from "../voucher";
 import { formatMinor, readVoucher, readVoucherSettings, voucherCustomerRef, voucherEventRef, voucherRef } from "./vouchers";
 import { emptyFulfillment, FulfillmentInputError, fulfillmentTransition, parseFulfillmentInput, shortOrderCode,
   trackingLookupMatches, type TrackingLookup, type Fulfillment, type FulfillmentEvent, type FulfillmentEventKind, type FulfillmentInput,
@@ -44,7 +45,7 @@ export interface Order {
   subtotalMinor: number;
   /** Taken off the clothes by a voucher (0 when none). totalMinor = subtotal - discount + delivery. */
   discountMinor?: number;
-  voucher?: { code: string; percentOff: number; label: string } | null;
+  voucher?: { code: string; percentOff: number; label: string; custom?: boolean } | null;
   deliveryFeeMinor: number;
   totalMinor: number;
   currency: "GHS";
@@ -225,21 +226,22 @@ export async function reserveOrder(input: CheckoutInput, config: CheckoutConfig)
     // Voucher: every rule is checked here, in the same transaction that holds the stock,
     // so two people can never both take the last use of a voucher.
     let discountMinor = 0;
-    let voucherUse: { code: string; percentOff: number; label: string } | null = null;
+    let voucherUse: { code: string; percentOff: number; label: string; custom?: boolean } | null = null;
     let voucherWrites: (() => void) | null = null;
     if (input.voucherCode) {
-      const [voucherSnap, customerSnap, settingsSnap] = await Promise.all([
-        tx.get(voucherRef(input.voucherCode)),
-        tx.get(voucherCustomerRef(input.voucherCode, input.customer.phone)),
+      const found = await Promise.all(voucherCandidates(input.voucherCode).map((code) => tx.get(voucherRef(code))));
+      const voucher = found.map((snap) => readVoucher(snap.data())).find((item) => item !== null) ?? null;
+      const [customerSnap, settingsSnap] = await Promise.all([
+        tx.get(voucherCustomerRef(voucher?.code ?? input.voucherCode, input.customer.phone)),
         tx.get(storeDb().collection("settings").doc("vouchers")),
       ]);
-      const voucher = readVoucher(voucherSnap.data());
       const customerUses = Number(customerSnap.data()?.active ?? 0) || 0;
       const problem = voucherProblem(voucher, { now: now.toISOString(), subtotalMinor: clothesMinor, customerUses, settings: readVoucherSettings(settingsSnap.data()) });
+      if (problem?.reason === "unavailable" || !voucher) voucherMisses.miss();
       if (problem || !voucher) throw new HttpError(400, voucherMessage(problem ?? { reason: "unavailable" }, formatMinor));
       discountMinor = computeDiscount(clothesMinor, voucher.percentOff, voucher.maxDiscountMinor);
       if (discountMinor <= 0) throw new HttpError(400, voucherMessage({ reason: "unavailable" }, formatMinor));
-      voucherUse = { code: voucher.code, percentOff: voucher.percentOff, label: voucher.label };
+      voucherUse = { code: voucher.code, percentOff: voucher.percentOff, label: voucher.label, custom: voucher.custom === true };
       voucherWrites = () => {
         tx.set(voucherRef(voucher.code), { ...voucher, reserved: voucher.reserved + 1, updatedAt: now.toISOString() });
         tx.set(voucherCustomerRef(voucher.code, input.customer.phone), { active: customerUses + 1, updatedAt: now.toISOString() });

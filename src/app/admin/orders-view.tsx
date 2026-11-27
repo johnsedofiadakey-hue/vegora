@@ -22,7 +22,7 @@ export interface AdminOrder {
   lines: { slug: string; name: string; size: string; sku: string; quantity: number; unitPriceMinor?: number; lineTotalMinor: number }[];
   subtotalMinor: number;
   discountMinor?: number;
-  voucher?: { code: string; percentOff: number; label: string } | null;
+  voucher?: { code: string; percentOff: number; label: string; custom?: boolean } | null;
   deliveryFeeMinor: number;
   totalMinor: number;
   createdAt: string;
@@ -150,7 +150,7 @@ export function OrdersView({ orders, products, selected, detailOpen, events, mes
             <div><dt>Total</dt><dd>{formatGhs(order.totalMinor)}</dd></div>
             {order.status === "pay_on_delivery" && <div><dt><strong>To collect on delivery</strong></dt><dd><strong>{formatGhs(order.totalMinor)}</strong></dd></div>}
           </dl>
-          {order.voucher && <p className={styles.fieldNote}>Voucher {formatVoucherCode(order.voucher.code)} · {order.voucher.label}</p>}
+          {order.voucher && <p className={styles.fieldNote}>Voucher {formatVoucherCode(order.voucher.code, order.voucher.custom)} · {order.voucher.label}</p>}
         </div>
 
         <div className={styles.card}>

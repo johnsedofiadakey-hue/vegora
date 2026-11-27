@@ -2,9 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   codeFromBytes, computeDiscount, defaultVoucherSettings, effectiveMaxPercent, formatVoucherCode, hardMaxPercent,
-  normalizeVoucherCode, parseVoucherCreate, parseVoucherSettings, parseVoucherUpdate, VoucherInputError, voucherMessage,
+  lookalikeCode, normalizeVoucherCode, parseCustomCode, voucherCandidates, parseVoucherCreate, parseVoucherSettings, parseVoucherUpdate, VoucherInputError, voucherMessage,
   voucherProblem, voucherState,
 } from "../src/lib/voucher.ts";
+import { createMissBudget } from "../src/lib/server/rate-limit.ts";
 
 const now = new Date("2026-11-08T10:00:00.000Z");
 const settings = { enabled: true, maxPercent: 30 };
@@ -19,23 +20,53 @@ function voucher(patch = {}) {
 }
 const context = (patch = {}) => ({ now: "2026-11-08T10:00:00.000Z", subtotalMinor: 20000, customerUses: 0, settings, ...patch });
 
-test("codes are 12 characters, easy to type and hard to misread", () => {
+test("system-made codes are 12 characters, easy to type and hard to misread", () => {
   const code = codeFromBytes(Uint8Array.from({ length: 12 }, (_, index) => index * 21));
   assert.equal(code.length, 12);
   assert.equal(normalizeVoucherCode(formatVoucherCode(code)), code);
   assert.equal(formatVoucherCode("7K2M9QXA4BCD"), "7K2M-9QXA-4BCD");
   for (const typed of ["7k2m-9qxa-4bcd", " 7K2M 9QXA 4BCD ", "7K2M9QXA4BCD"]) assert.equal(normalizeVoucherCode(typed), "7K2M9QXA4BCD", typed);
-  // O reads as 0 and I or L read as 1, like order numbers.
-  assert.equal(normalizeVoucherCode("OOOO-IIII-LLLL"), "000011111111");
-  for (const bad of ["", "SHORT", "7K2M-9QXA-4BC", "7K2M-9QXA-4BCDE", "WELCOME10", "7K2M-9QXA-4BCU", null, 5, "7K2M-9QXA-4BC!", "A".repeat(100)]) {
+  // A customer who types O for 0, or I or L for 1, still reaches a system-made code. The exact text is tried first.
+  assert.deepEqual(voucherCandidates("OOOOIIIILLLL"), ["OOOOIIIILLLL", "000011111111"]);
+  assert.deepEqual(voucherCandidates("7K2M9QXA4BCD"), ["7K2M9QXA4BCD"]);
+  assert.equal(lookalikeCode("SUMMERLOVE"), null);
+  assert.equal(lookalikeCode("UUUUOOOOIIII"), null);
+  assert.throws(() => codeFromBytes(new Uint8Array(5)));
+});
+
+test("what a customer types is tidied, and nonsense is not a code", () => {
+  assert.equal(normalizeVoucherCode(" xmas-2026 "), "XMAS2026");
+  assert.equal(normalizeVoucherCode("Ama 10"), "AMA10");
+  for (const bad of ["", "AB1", "ABCD", "X".repeat(21), "SAVE 10%", "SAVE_10", "<b>SAVE</b>", null, 5, "A".repeat(100)]) {
     assert.equal(normalizeVoucherCode(bad), null, String(bad));
   }
-  assert.throws(() => codeFromBytes(new Uint8Array(5)));
+});
+
+test("the admin can type their own code, but not one a stranger would try first", () => {
+  assert.equal(parseCustomCode("xmas-2026"), "XMAS2026");
+  assert.equal(parseCustomCode("VIP10"), "VIP10");
+  assert.equal(parseCustomCode("Summer Love 20"), "SUMMERLOVE20");
+  for (const bad of ["VIP1", "A".repeat(21) + "B1", "SAVE_10", "SAVE10%", "héllo1", "AAAAA", "ABABAB", "12345", "123456", "54321", "ABCDE", "VWXYZ", 7, null]) {
+    assert.throws(() => parseCustomCode(bad), VoucherInputError, String(bad));
+  }
+  const made = parseVoucherCreate({ ...base, code: "xmas2026", percentOff: 25, maxUses: 100 }, settings, now);
+  assert.equal(made.code, "XMAS2026");
+  assert.equal(made.percentOff, 25);
+  assert.equal(made.maxUses, 100);
+  assert.equal(parseVoucherCreate({ ...base, code: "   " }, settings, now).code, null);
+  assert.throws(() => parseVoucherCreate({ ...base, code: "XMAS2026", quantity: 2 }, settings, now), /one voucher/);
+  assert.equal(formatVoucherCode("SUMMERLOVE20", true), "SUMMERLOVE20");
+});
+
+test("choosing a percentage above the limit says how to allow it, and never passes 50", () => {
+  assert.throws(() => parseVoucherCreate({ ...base, percentOff: 40 }, settings, now), /first raise it in Voucher settings/);
+  assert.equal(parseVoucherCreate({ ...base, percentOff: 40 }, { enabled: true, maxPercent: 40 }, now).percentOff, 40);
+  assert.throws(() => parseVoucherCreate({ ...base, percentOff: 60 }, { enabled: true, maxPercent: 50 }, now), /whole number from 1 to 50/);
 });
 
 test("a new voucher needs a note, a sensible percentage and a future last day", () => {
   const made = parseVoucherCreate(base, settings, now);
-  assert.deepEqual(made, { label: "Ama, Instagram", percentOff: 10, quantity: 1, maxUses: 1, perCustomerLimit: 1, startsAt: null,
+  assert.deepEqual(made, { code: null, label: "Ama, Instagram", percentOff: 10, quantity: 1, maxUses: 1, perCustomerLimit: 1, startsAt: null,
     expiresAt: "2026-12-31T23:59:59.999Z", minSubtotalMinor: 0, maxDiscountMinor: null });
   const full = parseVoucherCreate({ ...base, quantity: 20, maxUses: 5, perCustomerLimit: 2, startsAt: "2026-11-10", minSubtotalMinor: 15000, maxDiscountMinor: 5000 }, settings, now);
   assert.equal(full.startsAt, "2026-11-10T00:00:00.000Z");
@@ -47,7 +78,7 @@ test("a new voucher needs a note, a sensible percentage and a future last day", 
     { ...base, quantity: 0 }, { ...base, quantity: 51 }, { ...base, maxUses: 0 }, { ...base, maxUses: 2, perCustomerLimit: 3 },
     { ...base, expiresAt: "2026-11-07" }, { ...base, expiresAt: "2028-01-01" }, { ...base, expiresAt: "soon" }, { ...base, expiresAt: undefined },
     { ...base, startsAt: "2027-01-01" }, { ...base, startsAt: "nonsense" },
-    { ...base, minSubtotalMinor: -1 }, { ...base, maxDiscountMinor: 0 }, { ...base, code: "WELCOME10" }, { ...base, active: true }, null, [], "x",
+    { ...base, minSubtotalMinor: -1 }, { ...base, maxDiscountMinor: 0 }, { ...base, code: "AAAAA" }, { ...base, active: true }, null, [], "x",
   ];
   for (const value of bad) assert.throws(() => parseVoucherCreate(value, settings, now), VoucherInputError, JSON.stringify(value));
 });
@@ -125,4 +156,16 @@ test("the admin sees one clear state per voucher", () => {
   assert.equal(voucherState(voucher({ expiresAt: "2026-11-01T00:00:00.000Z" }), at), "expired");
   assert.equal(voucherState(voucher({ redeemed: 1 }), at), "used_up");
   assert.equal(voucherState(voucher({ startsAt: "2026-11-20T00:00:00.000Z" }), at), "waiting");
+});
+
+test("wrong codes from everybody together are limited, and the limit resets", () => {
+  const budget = createMissBudget({ limit: 3, windowMs: 60_000 });
+  assert.equal(budget.blockedFor(1000), 0);
+  budget.miss(1000); budget.miss(2000);
+  assert.equal(budget.blockedFor(3000), 0);
+  budget.miss(3000);
+  assert.equal(budget.blockedFor(4000), 57);
+  assert.equal(budget.blockedFor(61_001), 0);
+  budget.miss(61_001);
+  assert.equal(budget.blockedFor(61_002), 0);
 });

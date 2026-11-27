@@ -4,6 +4,9 @@
 // Same alphabet as order numbers: no I, L, O or U, so a code is hard to misread.
 const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 export const voucherCodeLength = 12;
+/** A code the admin types: letters and numbers only. */
+export const customCodeMin = 5;
+export const customCodeMax = 20;
 
 /** No voucher may take off more than this, whatever the admin enters or settings say. */
 export const hardMaxPercent = 50;
@@ -17,8 +20,10 @@ export interface VoucherSettings { enabled: boolean; maxPercent: number }
 export const defaultVoucherSettings: VoucherSettings = { enabled: false, maxPercent: defaultMaxPercent };
 
 export interface Voucher {
-  /** Twelve characters without dashes. Also the document id. */
+  /** Without spaces or dashes, in capitals. Also the document id. */
   code: string;
+  /** True when the admin typed the code. False (or missing, on older ones) when the system made it. */
+  custom?: boolean;
   /** Private note for the admin, for example who it was given to. Never shown to customers. */
   label: string;
   percentOff: number;
@@ -39,6 +44,8 @@ export interface Voucher {
 }
 
 export interface VoucherCreateInput {
+  /** The code the admin typed, or null for the system to make one (or several). */
+  code: string | null;
   label: string;
   percentOff: number;
   quantity: number;
@@ -60,17 +67,51 @@ export class VoucherInputError extends Error {
   }
 }
 
-/** Accepts what a person might type: any case, spaces or dashes, O for 0, I or L for 1. */
+/** What a person typed, tidied: any case, spaces and dashes ignored. Null when it cannot be a voucher code. */
 export function normalizeVoucherCode(input: unknown): string | null {
   if (typeof input !== "string" || input.length > 40) return null;
-  const text = input.toUpperCase().replace(/[\s-]+/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
-  if (text.length !== voucherCodeLength) return null;
-  for (const char of text) if (!alphabet.includes(char)) return null;
-  return text;
+  const text = input.toUpperCase().replace(/[\s-]+/g, "");
+  return text.length >= customCodeMin && text.length <= customCodeMax && /^[A-Z0-9]+$/.test(text) ? text : null;
 }
 
-export function formatVoucherCode(code: string): string {
-  return code.replace(/(.{4})(?=.)/g, "$1-");
+/**
+ * The codes the system makes never use I, L or O, so a customer who types them for 1 or 0 still gets
+ * their voucher. Returns that second reading of a typed code, or null when there is none.
+ */
+export function lookalikeCode(code: string): string | null {
+  if (code.length !== voucherCodeLength) return null;
+  const mapped = code.replace(/O/g, "0").replace(/[IL]/g, "1");
+  if (mapped === code) return null;
+  for (const char of mapped) if (!alphabet.includes(char)) return null;
+  return mapped;
+}
+
+/** The stored codes a typed code may mean, the exact one first. */
+export function voucherCandidates(code: string): string[] {
+  const other = lookalikeCode(code);
+  return other ? [code, other] : [code];
+}
+
+const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const digits = "0123456789";
+const reversed = (text: string) => [...text].reverse().join("");
+
+/** A code the admin chose. Anything a stranger would try first (AAAAA, 12345, ABCDE) is refused. */
+export function parseCustomCode(value: unknown): string {
+  if (typeof value !== "string") throw new VoucherInputError("Type the code as letters and numbers");
+  if (!/^[A-Za-z0-9\s-]*$/.test(value)) throw new VoucherInputError("The code may use letters and numbers only");
+  const code = value.toUpperCase().replace(/[\s-]+/g, "");
+  if (code.length < customCodeMin || code.length > customCodeMax) {
+    throw new VoucherInputError(`The code must be ${customCodeMin} to ${customCodeMax} letters and numbers`);
+  }
+  const tooEasy = new Set(code).size < 3 || [letters, digits, reversed(letters), reversed(digits), `${digits}0`].some((run) => run.includes(code));
+  if (tooEasy) throw new VoucherInputError("That code is too easy to guess. Mix more letters and numbers");
+  return code;
+}
+
+/** System-made codes are shown in groups of four. A code the admin typed is shown exactly as it is. */
+export function formatVoucherCode(code: string, custom = false): string {
+  return custom ? code : code.replace(/(.{4})(?=.)/g, "$1-");
 }
 
 /** Builds a code from random bytes (one byte per character; 256 is a multiple of 32, so there is no bias). */
@@ -135,10 +176,16 @@ export function parseVoucherSettings(value: unknown): VoucherSettings {
 
 export function parseVoucherCreate(value: unknown, settings: VoucherSettings, now: Date = new Date()): VoucherCreateInput {
   const input = record(value);
-  onlyKnown(input, ["label", "percentOff", "quantity", "maxUses", "perCustomerLimit", "startsAt", "expiresAt", "minSubtotalMinor", "maxDiscountMinor"]);
+  onlyKnown(input, ["code", "label", "percentOff", "quantity", "maxUses", "perCustomerLimit", "startsAt", "expiresAt", "minSubtotalMinor", "maxDiscountMinor"]);
   const ceiling = effectiveMaxPercent(settings);
-  const percentOff = integer(input.percentOff, "The percentage", 1, ceiling);
+  const asked = input.percentOff;
+  if (typeof asked === "number" && Number.isInteger(asked) && asked > ceiling && asked <= hardMaxPercent) {
+    throw new VoucherInputError(`The highest percentage allowed is ${ceiling}. To give ${asked}%, first raise it in Voucher settings`);
+  }
+  const percentOff = integer(asked, "The percentage", 1, ceiling);
+  const code = input.code === undefined || input.code === null || (typeof input.code === "string" && !input.code.trim()) ? null : parseCustomCode(input.code);
   const quantity = input.quantity === undefined ? 1 : integer(input.quantity, "How many vouchers", 1, maxCreateAtOnce);
+  if (code && quantity !== 1) throw new VoucherInputError("A code you type makes one voucher. To make several at once, leave the code empty");
   const maxUses = input.maxUses === undefined ? 1 : integer(input.maxUses, "Total uses", 1, 100_000);
   const perCustomerLimit = input.perCustomerLimit === undefined ? 1 : integer(input.perCustomerLimit, "Uses per phone number", 1, maxUses);
   const expiresAt = when(input.expiresAt, "The last day", "end");
@@ -148,7 +195,7 @@ export function parseVoucherCreate(value: unknown, settings: VoucherSettings, no
   if (startsAt && Date.parse(startsAt) >= Date.parse(expiresAt)) throw new VoucherInputError("The first day must be before the last day");
   const minSubtotalMinor = input.minSubtotalMinor === undefined ? 0 : integer(input.minSubtotalMinor, "The minimum spend", 0, maxMoneyMinor);
   const maxDiscountMinor = input.maxDiscountMinor === undefined || input.maxDiscountMinor === null ? null : integer(input.maxDiscountMinor, "The most it can take off", 1, maxMoneyMinor);
-  return { label: plainLabel(input.label), percentOff, quantity, maxUses, perCustomerLimit, startsAt, expiresAt, minSubtotalMinor, maxDiscountMinor };
+  return { code, label: plainLabel(input.label), percentOff, quantity, maxUses, perCustomerLimit, startsAt, expiresAt, minSubtotalMinor, maxDiscountMinor };
 }
 
 /** The percentage is deliberately not editable. Total uses can never drop below what has been used. */

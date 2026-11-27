@@ -8,7 +8,7 @@ The client wants vouchers. A voucher owner types their voucher number at checkou
 
 ## 2. Decisions (change them if the owner disagrees)
 
-- **Codes are made by the server, never typed in by the admin.** 12 characters from a 32-letter alphabet with no I, L, O or U (60 bits), shown as `XXXX-XXXX-XXXX`. A code like `WELCOME10` could be guessed; a 60-bit random one cannot. The admin gives each voucher a private label (for example "Ama, Instagram giveaway") instead.
+- *(Replaced 27 November 2026, see the progress log.)* **Codes are made by the server, never typed in by the admin.** 12 characters from a 32-letter alphabet with no I, L, O or U (60 bits), shown as `XXXX-XXXX-XXXX`. A code like `WELCOME10` could be guessed; a 60-bit random one cannot. The admin gives each voucher a private label (for example "Ama, Instagram giveaway") instead.
 - **The percent can never be changed after a voucher is made.** To change it, disable it and make a new one. This stops an edit (or a stolen admin session) quietly turning a 10% voucher into 50%.
 - **The percent is capped.** The admin chooses a ceiling in settings (default 30%). The code enforces a hard ceiling of 50% on top, so a mistake or a hijacked admin account cannot create a 100% voucher.
 - **Vouchers are off until the admin switches them on** in settings. A master switch also turns every voucher off at once.
@@ -75,3 +75,4 @@ The client wants vouchers. A voucher owner types their voucher number at checkou
 
 - 8 November 2026: plan written.
 - 8 November 2026: rules, storage, admin API, checkout hooks, customer box and admin screen built. 9 voucher unit tests; end-to-end run against the emulators (about 90 checks) passed. Browser-checked the admin screen and the checkout box. Not committed or deployed yet.
+- 27 November 2026: at the client's request the admin can now type their own code (decision "codes are made by the server, never typed in" in section 2 is replaced). Safeguards: 5 to 20 characters, easy codes refused, percentage still immutable and capped at 50, and a shared count of wrong codes per instance (100 in 10 minutes). End-to-end run on the emulators: 29 checks passed.

@@ -4,11 +4,12 @@ import { randomBytes } from "node:crypto";
 import { phoneKey } from "../contact";
 import {
   codeFromBytes, computeDiscount, defaultVoucherSettings, maxVouchersTotal, normalizeVoucherCode, parseVoucherCreate,
-  parseVoucherSettings, parseVoucherUpdate, VoucherInputError, voucherMessage, voucherProblem,
+  parseVoucherSettings, parseVoucherUpdate, VoucherInputError, voucherCandidates, voucherMessage, voucherProblem,
   type Voucher, type VoucherSettings,
 } from "../voucher";
 import { storeDb } from "./firebase-admin";
 import { HttpError } from "./http";
+import { voucherMisses } from "./voucher-brake";
 
 const vouchers = () => storeDb().collection("vouchers");
 const settingsRef = () => storeDb().collection("settings").doc("vouchers");
@@ -35,7 +36,7 @@ export function readVoucher(data: FirebaseFirestore.DocumentData | undefined): V
   if (numbers.some((key) => !Number.isSafeInteger(data[key]))) return null;
   if (typeof data.expiresAt !== "string" || typeof data.active !== "boolean") return null;
   return {
-    code: data.code, label: String(data.label ?? ""), percentOff: data.percentOff, maxUses: data.maxUses,
+    code: data.code, custom: data.custom === true, label: String(data.label ?? ""), percentOff: data.percentOff, maxUses: data.maxUses,
     perCustomerLimit: data.perCustomerLimit, startsAt: typeof data.startsAt === "string" ? data.startsAt : null,
     expiresAt: data.expiresAt, minSubtotalMinor: data.minSubtotalMinor,
     maxDiscountMinor: Number.isSafeInteger(data.maxDiscountMinor) ? data.maxDiscountMinor : null,
@@ -90,11 +91,11 @@ export async function createVouchers(input: unknown, actorUid: string): Promise<
   const batch = storeDb().batch();
   const seen = new Set<string>();
   while (created.length < parsed.quantity) {
-    const code = codeFromBytes(randomBytes(12));
+    const code = parsed.code ?? codeFromBytes(randomBytes(12));
     if (seen.has(code)) continue;
     seen.add(code);
     const voucher: Voucher = {
-      code, label: parsed.label, percentOff: parsed.percentOff, maxUses: parsed.maxUses, perCustomerLimit: parsed.perCustomerLimit,
+      code, custom: parsed.code !== null, label: parsed.label, percentOff: parsed.percentOff, maxUses: parsed.maxUses, perCustomerLimit: parsed.perCustomerLimit,
       startsAt: parsed.startsAt, expiresAt: parsed.expiresAt, minSubtotalMinor: parsed.minSubtotalMinor,
       maxDiscountMinor: parsed.maxDiscountMinor, active: true, reserved: 0, redeemed: 0,
       createdAt: now, createdBy: actorUid, updatedAt: now,
@@ -104,7 +105,14 @@ export async function createVouchers(input: unknown, actorUid: string): Promise<
     batch.create(voucherEventRef(), { code, action: "created", percentOff: voucher.percentOff, actor: actorUid, at: now });
     created.push(voucher);
   }
-  await batch.commit();
+  try {
+    await batch.commit();
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && (error.code === 6 || error.code === "already-exists")) {
+      throw new HttpError(409, parsed.code ? `The code ${parsed.code} already exists. Choose a different one` : "Please try again");
+    }
+    throw error;
+  }
   return created;
 }
 
@@ -142,11 +150,12 @@ export async function quoteVoucher(rawCode: unknown, subtotalMinor: number): Pro
   const unavailable = new HttpError(400, voucherMessage({ reason: "unavailable" }, formatMinor));
   const code = normalizeVoucherCode(rawCode);
   if (!code) throw unavailable;
-  const [settings, snap] = await Promise.all([getVoucherSettings(), voucherRef(code).get()]);
-  const voucher = readVoucher(snap.data());
+  const [settings, ...snaps] = await Promise.all([getVoucherSettings(), ...voucherCandidates(code).map((candidate) => voucherRef(candidate).get())]);
+  const voucher = snaps.map((snap) => readVoucher(snap.data())).find((found) => found !== null) ?? null;
   const problem = voucherProblem(voucher, { now: new Date().toISOString(), subtotalMinor, customerUses: 0, settings });
+  if (problem?.reason === "unavailable") voucherMisses.miss();
   if (problem) throw new HttpError(400, voucherMessage(problem, formatMinor));
   const discountMinor = computeDiscount(subtotalMinor, voucher!.percentOff, voucher!.maxDiscountMinor);
   if (discountMinor <= 0) throw unavailable;
-  return { code, percentOff: voucher!.percentOff, discountMinor };
+  return { code: voucher!.code, percentOff: voucher!.percentOff, discountMinor };
 }

@@ -169,8 +169,8 @@ export function CheckoutPage() {
           {vouchersOn && <div className="checkout-voucher">
             {voucher ? <p className="checkout-voucher-applied"><span>Voucher used · {voucher.percentOff}% off</span><button type="button" onClick={() => setVoucher(null)}>Remove</button></p>
               : voucherOpen ? <div className="checkout-voucher-form">
-                <label htmlFor="voucher-code">Voucher number</label>
-                <div><input id="voucher-code" value={voucherInput} onChange={(event) => setVoucherInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void applyVoucher(); } }} placeholder="XXXX-XXXX-XXXX" maxLength={40} autoCapitalize="characters" autoComplete="off" spellCheck={false} />
+                <label htmlFor="voucher-code">Voucher code</label>
+                <div><input id="voucher-code" value={voucherInput} onChange={(event) => setVoucherInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void applyVoucher(); } }} placeholder="Type your code" maxLength={40} autoCapitalize="characters" autoComplete="off" spellCheck={false} />
                   <button type="button" onClick={() => void applyVoucher()} disabled={voucherChecking || !voucherInput.trim()}>{voucherChecking ? "Checking…" : "Use"}</button></div>
                 {voucherError && <p className="checkout-error" role="alert">{voucherError}</p>}
               </div>
