@@ -40,7 +40,7 @@
 <main>
   <div class="brand">VEGORA</div>
   <h1>Admin guide: step by step</h1>
-  <p class="lead">How to change delivery prices, write your delivery and payment notes, take pay-on-delivery orders, make voucher codes, and move orders along. Short steps in plain words.</p>
+  <p class="lead">How to change delivery prices, write your delivery and payment notes, take pay-on-delivery orders, make voucher codes, see where customers come from, and move orders along. Short steps in plain words.</p>
 
   <div class="plain">
     <strong>Open the admin</strong>
@@ -211,7 +211,44 @@
     </ul>
   </div>
 
-  <h2><span>6</span>What you cannot change here</h2>
+  <h2><span>6</span>See where your customers come from</h2>
+  <p class="when">Menu: <b>Orders</b> and <b>Insights</b>. Each new order shows <b>Came from</b>, for example Instagram ad, Facebook, Google search, WhatsApp, or Direct or unknown.</p>
+  <ol>
+    <li>Open an order. Under <b>Customer and delivery</b>, read <b>Came from</b>.</li>
+    <li>Open <b>Insights</b> and look at <b>Where sales came from</b> for Today, Last 7 days, Last 30 days or This month.</li>
+  </ol>
+
+  <h3>Label the links you share</h3>
+  <p>Add words to the end of your link, so the shop knows where it was:</p>
+  <p class="plain" style="word-break:break-all">https://www.shopvegora.com/?utm_source=<b>instagram</b>&amp;utm_medium=<b>ad</b>&amp;utm_campaign=<b>december</b></p>
+  <ul>
+    <li><b>utm_source</b>: where the link is, for example instagram, whatsapp, tiktok or flyer.</li>
+    <li><b>utm_medium</b>: <b>ad</b> if you paid for it. For an ordinary post use <b>post</b>.</li>
+    <li><b>utm_campaign</b>: your name for the promotion, with no spaces.</li>
+  </ul>
+
+  <h3>Facebook and Instagram adverts</h3>
+  <ol>
+    <li>While making the advert, find <b>URL parameters</b> under <b>Tracking</b>.</li>
+    <li>Paste this exactly:</li>
+  </ol>
+  <p class="plain" style="word-break:break-all">utm_source={{site_source_name}}&amp;utm_medium=paid&amp;utm_campaign={{campaign.name}}</p>
+
+  <h3>Check that Meta counts your sales</h3>
+  <ol>
+    <li>In Meta Events Manager, check the ID is <b>1455653123378759</b>. You do <b>not</b> need to paste any code: the shop already sends the Purchase event.</li>
+    <li>Open <b>Test Events</b>, open the shop from there, and place a pay-on-delivery order. The Purchase event appears when the order is placed. Cancel the order in the admin afterwards.</li>
+  </ol>
+  <div class="box">
+    <strong>Honest limits</strong>
+    <ul>
+      <li>This shows where <b>orders</b> came from. It does not tell you who a visitor is before they order.</li>
+      <li>If someone sees an advert and later types the address on another phone, it shows as Direct or unknown.</li>
+      <li>Orders from before this was added say <b>Not recorded</b>.</li>
+    </ul>
+  </div>
+
+  <h2><span>7</span>What you cannot change here</h2>
   <table>
     <tr><th>Thing</th><th>What to do</th></tr>
     <tr><td>A customer's name, phone or address on an order</td><td>You can read them but not edit them. Write the correction in the <b>Internal note</b> and tell your rider.</td></tr>
@@ -219,7 +256,7 @@
     <tr><td>Checkout wording (for example "save your order number")</td><td>Ask your developer.</td></tr>
   </table>
 
-  <h2><span>7</span>If something looks wrong</h2>
+  <h2><span>8</span>If something looks wrong</h2>
   <table>
     <tr><th>Problem</th><th>What to do</th></tr>
     <tr><td>I saved, but the shop did not change</td><td>Website text needs <b>Publish</b>, not just Save draft. Then wait 1 to 2 minutes and refresh.</td></tr>
@@ -229,7 +266,7 @@
     <tr><td>I cannot sign in</td><td>Check your email and password. If it still fails, ask your developer to reset it.</td></tr>
   </table>
 
-  <p class="foot">VEGORA admin guide · Prepared 27 November 2026 · Keep your password private. Never share it by message.</p>
+  <p class="foot">VEGORA admin guide · Prepared 29 November 2026 · Keep your password private. Never share it by message.</p>
 </main>
 </body>
 </html>

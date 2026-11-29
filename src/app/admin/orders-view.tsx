@@ -8,6 +8,7 @@ import { formatGhs } from "@/lib/catalog";
 import { isPlaceholderEmail } from "@/lib/contact";
 import { formatVoucherCode } from "@/lib/voucher";
 import { shortOrderCode, type Fulfillment, type FulfillmentEvent, type FulfillmentInput } from "@/lib/fulfillment";
+import { sourceLabel, type TrafficSource } from "@/lib/traffic-source";
 import { deliveryUnlocked, isCodOrder, needsPhoneConfirmation, canCancelCod } from "@/lib/payment-method";
 import { FulfillmentEditor } from "./fulfillment-editor";
 import admin from "./admin.module.css";
@@ -32,6 +33,7 @@ export interface AdminOrder {
   codConfirmedAt?: string | null;
   cancelledAt?: string | null;
   cancelReason?: string | null;
+  source?: TrafficSource | null;
 }
 
 const paymentLabel: Record<string, string> = {
@@ -158,6 +160,7 @@ export function OrdersView({ orders, products, selected, detailOpen, events, mes
           <p><a href={`tel:${order.customer.phone.replace(/[^+0-9]/g, "")}`}>{order.customer.phone}</a><br />{isPlaceholderEmail(order.email) ? null : <a href={`mailto:${order.email}`}>{order.email}</a>}</p>
           <p>{order.delivery.addressLine1}{order.delivery.addressLine2 ? `, ${order.delivery.addressLine2}` : ""}<br />{order.delivery.city}, {order.delivery.region}<br />{order.delivery.zoneLabel}</p>
           {order.delivery.notes && <p className={styles.note}>Note: {order.delivery.notes}</p>}
+          <p className={styles.fieldNote}>Came from: <strong>{sourceLabel(order.source)}</strong></p>
         </div>
 
         {isCodOrder(order) && order.status !== "paid" && <div className={styles.card}>

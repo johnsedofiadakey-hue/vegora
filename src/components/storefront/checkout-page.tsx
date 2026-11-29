@@ -7,6 +7,7 @@ import { type BagItem, readBag } from "./bag-store";
 import { formatMoney } from "./catalog-types";
 import { cedis, trackPixel } from "@/lib/meta-pixel";
 import { newCheckoutKey } from "@/lib/checkout-key";
+import { savedSource } from "./source-capture";
 
 type Zone = { id: string; label: string; region: string; cities: string[] | null; feeMinor: number; cod?: boolean };
 type CheckoutResult = { authorizationUrl?: string; reference?: string; cod?: boolean; error?: string };
@@ -80,6 +81,7 @@ export function CheckoutPage() {
       delivery: { zoneId: zone.id, addressLine1: String(form.get("addressLine1") || "") },
       items: items.map(({ slug, variantId, quantity }) => ({ slug, variantId, quantity })),
       idempotencyKey: newCheckoutKey(window.crypto),
+      source: savedSource(),
       ...(voucher ? { voucherCode: voucher.code } : {}),
       ...(payOnDelivery ? { paymentMethod: "cash_on_delivery" } : {}),
     };

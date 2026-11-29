@@ -60,11 +60,12 @@ export function InsightsPanel({ orders, truncated, busy, onRefresh }: { orders: 
       <Ranked title="Best sellers" rows={summary.topProducts} unit={["piece", "pieces"]} empty="No sales in this period yet." />
       <Ranked title="Sizes sold" rows={summary.topSizes} unit={["piece", "pieces"]} empty="No sales in this period yet." />
       <Ranked title="Delivery areas" rows={summary.areas} unit={["order", "orders"]} empty="No sales in this period yet." />
+      <Ranked title="Where sales came from" rows={summary.sources} unit={["order", "orders"]} empty="No sales in this period yet." />
     </div>
 
     <div className={styles.card}>
       <h2>Visitors and adverts</h2>
-      <p>How many people visit, where they come from and which adverts work are measured by Google and Meta. Open them here.</p>
+      <p>Above is where your paying customers came from. How many people visit, including those who do not buy, and which adverts work are measured by Google and Meta. Open them here.</p>
       <div className={styles.insightLinks}>
         {gaConfigured && <a className={styles.secondary} href="https://analytics.google.com/analytics/web/" target="_blank" rel="noreferrer">Google Analytics<ArrowUpRight size={15} aria-hidden="true" /></a>}
         {pixelLink && <a className={styles.secondary} href={pixelLink} target="_blank" rel="noreferrer">Meta Events Manager<ArrowUpRight size={15} aria-hidden="true" /></a>}

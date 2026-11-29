@@ -12,6 +12,7 @@ import { paymentAction, type OrderStatus } from "./payment-policy";
 import { paymentConfig } from "./checkout-config";
 import { verifyPaystack } from "./paystack";
 import { placeholderEmail } from "../contact";
+import { parseTrafficSource, type TrafficSource } from "../traffic-source";
 import { codHoldUntil, codNeverExpires, codProblem, maxOpenCodPerPhone, parsePaymentMethod, type PaymentMethod } from "../payment-method";
 import { computeDiscount, normalizeVoucherCode, voucherCandidates, voucherMessage, voucherProblem } from "../voucher";
 import { formatMinor, readVoucher, readVoucherSettings, voucherCustomerRef, voucherEventRef, voucherRef } from "./vouchers";
@@ -32,6 +33,8 @@ export interface CheckoutInput {
   voucherCode: string | null;
   /** How the customer wants to pay. Whether it is allowed is decided on the server. */
   paymentMethod: PaymentMethod;
+  /** How the customer found the shop, as noted by their browser. Optional, and only used for reports. */
+  source: TrafficSource | null;
 }
 export interface OrderLine extends CheckoutItem { name: string; size: string; sku: string; unitPriceMinor: number; lineTotalMinor: number }
 export interface Order {
@@ -66,6 +69,8 @@ export interface Order {
   cancelledAt?: string | null;
   cancelledBy?: string | null;
   cancelReason?: string | null;
+  /** Where the customer came from. Null: direct or unknown. Missing: ordered before this was recorded. */
+  source?: TrafficSource | null;
 }
 
 function boundedText(value: unknown, name: string, max: number, required = true): string {
@@ -149,13 +154,15 @@ export function parseCheckoutInput(value: unknown): CheckoutInput {
   }
   return { email, customer: { name, phone },
     delivery: { zoneId, addressLine1, addressLine2, city, region, notes },
-    items, idempotencyKey: idempotencyKey.toLowerCase(), voucherCode, paymentMethod };
+    items, idempotencyKey: idempotencyKey.toLowerCase(), voucherCode, paymentMethod, source: parseTrafficSource(input.source) };
 }
 
 export function checkoutFingerprint(input: CheckoutInput): string {
   return createHash("sha256").update(JSON.stringify({ ...input,
     items: [...input.items].sort((a, b) => `${a.slug}:${a.variantId}`.localeCompare(`${b.slug}:${b.variantId}`)),
     idempotencyKey: undefined,
+    // Where the visitor came from is not part of what was ordered: a retry must still match.
+    source: undefined,
   })).digest("hex");
 }
 
@@ -266,7 +273,7 @@ export async function reserveOrder(input: CheckoutInput, config: CheckoutConfig)
       authorizationUrl: null, createdAt: now.toISOString(), updatedAt: now.toISOString(),
       reservationExpiresAt: expiresAt, paymentStatus: null, paidAt: null,
       fulfillment: { ...emptyFulfillment }, shortCode: shortOrderCode(reference) ?? undefined,
-      paymentMethod: input.paymentMethod, codConfirmedAt: null };
+      paymentMethod: input.paymentMethod, codConfirmedAt: null, source: input.source };
     for (const [slug, record] of records) tx.set(storeDb().collection("products").doc(slug), record);
     voucherWrites?.();
     tx.create(orderRef(reference), order);

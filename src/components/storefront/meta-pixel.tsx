@@ -23,7 +23,11 @@ export function MetaPixel() {
 
   useEffect(() => {
     if (!validId || lastPath.current === pathname) return;
+    // The first page is counted by the script below when it starts. Counting it here as well
+    // recorded every landing twice.
+    const firstPage = lastPath.current === null;
     lastPath.current = pathname;
+    if (firstPage) return;
     const fbq = (window as unknown as { fbq?: (command: string, event: string) => void }).fbq;
     fbq?.("track", "PageView");
   }, [pathname]);

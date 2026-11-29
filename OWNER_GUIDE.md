@@ -180,6 +180,26 @@ At checkout, customers in those areas then see **How do you want to pay?** with 
 - Insights shows how many pay-on-delivery orders are open and how much cash is still to collect.
 - **The honest limit:** the phone call is your only check that an order is real. If someone orders as a prank, it costs you one phone call, and the system cancels it after 2 days. If you see a number misusing it, cancel its orders and turn **Allow pay on delivery** off for that area until it stops.
 
+## Where your customers come from
+
+Every new order shows **Came from** (for example *Instagram ad · december*, *Facebook*, *Google search*, *WhatsApp* or *Direct or unknown*). **Insights** has a **Where sales came from** card for the period you choose.
+
+**Label your links** so each one is named correctly. Add this to the end of a link, changing the words:
+
+`https://www.shopvegora.com/?utm_source=instagram&utm_medium=ad&utm_campaign=december`
+
+- `utm_source` is where you put the link: `instagram`, `facebook`, `whatsapp`, `tiktok`, `flyer`…
+- `utm_medium` is `ad` for something you pay for. Leave `ad` out for ordinary posts (use `post` or `status`).
+- `utm_campaign` is your own name for the promotion. Use no spaces.
+
+**Meta (Facebook and Instagram) ads:** when you make an ad, find **URL parameters** under Tracking and paste:
+
+`utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}`
+
+Meta then fills in Instagram or Facebook and your campaign name by itself.
+
+Honest limits: this shows where **orders** came from, not who a visitor is before they order (Google Analytics shows visitor numbers by source). If someone sees your advert and later types the address themselves on another phone, it shows as Direct or unknown. It remembers a visit for 30 days on the same phone and browser. Orders placed before this was added say **Not recorded**.
+
 ## The green WhatsApp button
 
 A round green WhatsApp button floats in the bottom corner of every shop page. Tapping it opens WhatsApp with a short message ready to send ("Hello VEGORA, I have a question."). It uses the **WhatsApp number** from **Website text > Contact and footer**. If that field is empty the button is hidden. You can type the number the way people write it (0246 582 579 or +233 24 658 2579); the link adds Ghana's code by itself.

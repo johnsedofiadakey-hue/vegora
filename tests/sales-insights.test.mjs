@@ -88,3 +88,16 @@ test("open pay-on-delivery orders are cash to collect, not sales, and cancelled 
   // A cancelled pay-on-delivery order is not an abandoned checkout.
   assert.equal(today.unpaidCheckouts, 1);
 });
+
+test("paid sales are grouped by where the customer came from", () => {
+  const orders = [
+    order("paid", "2026-11-10T09:00:00Z", { source: { source: "ig", medium: "paid", campaign: "a", referrer: "" } }),
+    order("paid", "2026-11-10T10:00:00Z", { source: { source: "instagram", medium: "ad", campaign: "b", referrer: "" } }),
+    order("paid", "2026-11-10T11:00:00Z", { source: null }),
+    order("paid", "2026-11-10T12:00:00Z"),
+    order("failed", "2026-11-10T13:00:00Z", { source: { source: "google", medium: "ad", campaign: "", referrer: "" } }),
+  ];
+  const rows = summarizeSales(orders, "today", now).sources;
+  assert.deepEqual(rows.map((row) => [row.label, row.count]).sort(), [["Direct or unknown", 1], ["Instagram ad", 2], ["Not recorded", 1]]);
+  assert.equal(rows[0].label, "Instagram ad");
+});

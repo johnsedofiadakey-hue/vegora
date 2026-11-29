@@ -3,6 +3,8 @@
 // orders count as sales, dated by when payment was confirmed. Ghana keeps
 // UTC all year, so calendar days are UTC days.
 
+import { sourceChannel, type TrafficSource } from "./traffic-source.ts";
+
 export type InsightsPeriod = "today" | "7d" | "30d" | "month";
 
 export const insightsPeriods: { id: InsightsPeriod; label: string }[] = [
@@ -20,6 +22,7 @@ export interface InsightsOrder {
   lines: { slug: string; name: string; size: string; quantity: number; lineTotalMinor: number }[];
   discountMinor?: number;
   voucher?: { code: string } | null;
+  source?: TrafficSource | null;
   deliveryFeeMinor: number;
   totalMinor: number;
 }
@@ -46,6 +49,8 @@ export interface SalesSummary {
   topProducts: RankedRow[];
   topSizes: RankedRow[];
   areas: RankedRow[];
+  /** Paid orders by where the customer came from. */
+  sources: RankedRow[];
 }
 
 const day = 24 * 60 * 60 * 1000;
@@ -83,9 +88,10 @@ export function summarizeSales(orders: InsightsOrder[], period: InsightsPeriod, 
   const products = new Map<string, RankedRow>();
   const sizes = new Map<string, RankedRow>();
   const areas = new Map<string, RankedRow>();
+  const sources = new Map<string, RankedRow>();
   const summary: SalesSummary = {
     salesMinor: 0, orders: 0, averageMinor: 0, pieces: 0, deliveryFeesMinor: 0, discountsMinor: 0, vouchersUsed: 0,
-    unpaidCheckouts: 0, codOpen: 0, codOpenMinor: 0, needsReview: 0, previousSalesMinor: previousStart === null ? null : 0, topProducts: [], topSizes: [], areas: [],
+    unpaidCheckouts: 0, codOpen: 0, codOpenMinor: 0, needsReview: 0, previousSalesMinor: previousStart === null ? null : 0, topProducts: [], topSizes: [], areas: [], sources: [],
   };
 
   for (const order of orders) {
@@ -103,6 +109,8 @@ export function summarizeSales(orders: InsightsOrder[], period: InsightsPeriod, 
       if (order.voucher?.code) summary.vouchersUsed += 1;
       const area = order.delivery?.zoneLabel?.trim() || "Not given";
       bump(areas, area, area, 1, order.totalMinor);
+      const channel = sourceChannel(order.source);
+      bump(sources, channel, channel, 1, order.totalMinor);
       for (const line of order.lines) {
         summary.pieces += line.quantity;
         bump(products, line.slug, line.name, line.quantity, line.lineTotalMinor);
@@ -118,6 +126,7 @@ export function summarizeSales(orders: InsightsOrder[], period: InsightsPeriod, 
   summary.topProducts = rank(products, 5);
   summary.topSizes = rank(sizes, 6);
   summary.areas = rank(areas, 6);
+  summary.sources = rank(sources, 8);
   return summary;
 }
 
