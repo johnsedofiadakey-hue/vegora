@@ -41,6 +41,9 @@ export function VouchersPanel({ adminFetch }: { adminFetch: AdminFetch }) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [extending, setExtending] = useState<{ code: string; value: string } | null>(null);
   const [copied, setCopied] = useState("");
+  // The "Turn vouchers on" button sits in two places, so its answer is shown beside it.
+  const [switchError, setSwitchError] = useState("");
+  const [switchedOn, setSwitchedOn] = useState(false);
   // Settings form
   const [enabled, setEnabled] = useState(false);
   const [maxPercent, setMaxPercent] = useState("30");
@@ -79,10 +82,25 @@ export function VouchersPanel({ adminFetch }: { adminFetch: AdminFetch }) {
   async function saveSettings(event: FormEvent) {
     event.preventDefault();
     const percent = Number(maxPercent);
+    setSwitchedOn(false); setSwitchError("");
     await run(async () => {
       await adminFetch("/api/admin/voucher-settings", { method: "PUT", headers: json, body: JSON.stringify({ enabled, maxPercent: percent }) });
       await load();
     }, enabled ? "Settings saved. Vouchers are on." : "Settings saved. Vouchers are off.");
+  }
+
+  // One tap from a warning. It keeps the saved percentage limit, not one typed above and not yet saved.
+  async function turnOn() {
+    if (!data) return;
+    setBusy(true); setNotice(null); setSwitchError("");
+    try {
+      await adminFetch("/api/admin/voucher-settings", { method: "PUT", headers: json, body: JSON.stringify({ enabled: true, maxPercent: data.settings.maxPercent }) });
+      await load();
+      setSwitchedOn(true);
+      setNotice({ kind: "ok", text: "Vouchers are on. Customers can now type a code at checkout." });
+    } catch (error) {
+      setSwitchError(error instanceof Error ? error.message : "That did not work. Please try again.");
+    } finally { setBusy(false); }
   }
 
   async function create(event: FormEvent) {
@@ -132,15 +150,24 @@ export function VouchersPanel({ adminFetch }: { adminFetch: AdminFetch }) {
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm({ ...form, [key]: event.target.value });
   const ownCode = form.code.replace(/[\s-]+/g, "");
   const counts = (state: Filter) => state === "all" ? data.vouchers.length : data.vouchers.filter((voucher) => voucherState(voucher, data.now) === state).length;
+  // What is saved, not what is ticked in the form: this is what customers get.
+  const shopOff = !data.settings.enabled;
+  const offWarning = (title: string, text: string) => <div className={styles.vOff} role="alert">
+    <div><strong>{title}</strong><span>{text}</span>{switchError && <span className={styles.vOffError}>{switchError}</span>}</div>
+    <button type="button" className={styles.primary} disabled={busy} onClick={() => void turnOn()}>Turn vouchers on</button>
+  </div>;
 
   return <section className={styles.page} aria-labelledby="vouchers-title">
     <div className={styles.pageHead}><div><p className={styles.kicker}>Settings</p><h1 id="vouchers-title">Vouchers</h1></div></div>
     <p className={styles.lead}>A voucher gives a percentage off the clothes (never the delivery). Customers type the voucher code at checkout. You can choose the code yourself, or let the system make one that is hard to guess.</p>
     {notice && <p role={notice.kind === "error" ? "alert" : "status"} className={notice.kind === "error" ? styles.warn : styles.note}>{notice.text}</p>}
 
+    {shopOff && offWarning("Vouchers are OFF", "Customers cannot see the voucher box at checkout, and no code works.")}
+
     <form className={styles.card} onSubmit={saveSettings}>
       <h2>Voucher settings</h2>
       <label className={styles.vSwitch}><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /><span><strong>{enabled ? "Vouchers are ON" : "Vouchers are OFF"}</strong><small>When off, no voucher works and the voucher box is hidden at checkout.</small></span></label>
+      {enabled !== data.settings.enabled && <p className={styles.note} role="status">Not saved yet. Tap <strong>Save settings</strong> to turn vouchers {enabled ? "on" : "off"}.</p>}
       <label className={styles.vField}>Highest percentage allowed<input type="number" inputMode="numeric" min={1} max={hardMaxPercent} value={maxPercent} onChange={(event) => setMaxPercent(event.target.value)} /><small>Between 1 and {hardMaxPercent}. A safety limit: you cannot make a voucher above it, and any voucher already above it stops working.</small></label>
       <button className={styles.primary} type="submit" disabled={busy}>Save settings</button>
     </form>
@@ -165,6 +192,8 @@ export function VouchersPanel({ adminFetch }: { adminFetch: AdminFetch }) {
 
     {fresh.length > 0 && <div className={styles.card} aria-live="polite">
       <h2>{fresh.length > 1 ? "Your new vouchers" : "Your new voucher"}</h2>
+      {shopOff ? offWarning(fresh.length > 1 ? "These codes will not work yet" : "This code will not work yet", "Vouchers are OFF, so customers have nowhere to type it.")
+        : switchedOn && <p className={styles.note} role="status">Vouchers are ON. Customers now see the voucher box at checkout.</p>}
       <p>Share it only with the people it is meant for: anyone who has a code can use it.</p>
       <ul className={styles.vCodes}>{fresh.map((voucher) => <li key={voucher.code}><code>{formatVoucherCode(voucher.code, voucher.custom)}</code><button type="button" className={styles.secondary} onClick={() => void copy(formatVoucherCode(voucher.code, voucher.custom), voucher.code)}><Copy size={14} aria-hidden="true" />{copied === voucher.code ? "Copied" : "Copy"}</button></li>)}</ul>
       {fresh.length > 1 && <button type="button" className={styles.secondary} onClick={() => void copy(fresh.map((voucher) => formatVoucherCode(voucher.code, voucher.custom)).join("\n"), "all")}>{copied === "all" ? "Copied" : "Copy all codes"}</button>}
@@ -174,7 +203,7 @@ export function VouchersPanel({ adminFetch }: { adminFetch: AdminFetch }) {
       <h2>Your vouchers</h2>
       {data.truncated && <p className={styles.note}>Showing the newest 500.</p>}
       <div className={styles.filters} role="group" aria-label="Show vouchers">
-        {([["all", "All"], ["active", "Working"], ["used_up", "All used"], ["expired", "Expired"], ["off", "Turned off"]] as [Filter, string][]).map(([id, label]) =>
+        {([["all", "All"], ["active", shopOff ? "Ready" : "Working"], ["used_up", "All used"], ["expired", "Expired"], ["off", "Turned off"]] as [Filter, string][]).map(([id, label]) =>
           <button type="button" key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}>{label} {counts(id)}</button>)}
       </div>
       <label className={styles.orderSearch}><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find by code or note" aria-label="Find a voucher" autoComplete="off" /></label>
@@ -185,7 +214,7 @@ export function VouchersPanel({ adminFetch }: { adminFetch: AdminFetch }) {
           const unused = used + waiting === 0;
           return <li key={voucher.code}>
             <div className={styles.vMain}>
-              <div className={styles.vTop}><code>{formatVoucherCode(voucher.code, voucher.custom)}</code><button type="button" className={styles.vCopy} onClick={() => void copy(formatVoucherCode(voucher.code, voucher.custom), voucher.code)} aria-label={`Copy ${formatVoucherCode(voucher.code, voucher.custom)}`}><Copy size={14} aria-hidden="true" /> {copied === voucher.code ? "Copied" : "Copy"}</button><em className={stateTone[state]}>{stateText[state]}</em></div>
+              <div className={styles.vTop}><code>{formatVoucherCode(voucher.code, voucher.custom)}</code><button type="button" className={styles.vCopy} onClick={() => void copy(formatVoucherCode(voucher.code, voucher.custom), voucher.code)} aria-label={`Copy ${formatVoucherCode(voucher.code, voucher.custom)}`}><Copy size={14} aria-hidden="true" /> {copied === voucher.code ? "Copied" : "Copy"}</button><em className={shopOff && state === "active" ? styles.pill_todo : stateTone[state]}>{shopOff && state === "active" ? "Not working: vouchers off" : stateText[state]}</em></div>
               <strong>{voucher.percentOff}% off</strong> · {voucher.label}
               <small>Used {used} of {voucher.maxUses}{waiting > 0 ? ` (${waiting} waiting for payment)` : ""} · {voucher.perCustomerLimit} per phone number · {voucher.startsAt ? `from ${day(voucher.startsAt)} ` : ""}until {day(voucher.expiresAt)}{voucher.minSubtotalMinor > 0 ? ` · orders of ${formatGhs(voucher.minSubtotalMinor)} or more` : ""}{voucher.maxDiscountMinor ? ` · takes off at most ${formatGhs(voucher.maxDiscountMinor)}` : ""}</small>
             </div>
