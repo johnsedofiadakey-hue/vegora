@@ -48,6 +48,21 @@ export default function AdminPage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // Kept the same between screen updates: the panels reload whenever this changes, so a new copy on every
+  // update would read the database again and again, and could replace what the admin was typing.
+  const adminFetch = useCallback(async (path: string, init?: RequestInit) => {
+    if (!user) throw new Error("Sign in first");
+    const token = await user.getIdToken();
+    const response = await fetch(path, {
+      ...init,
+      cache: "no-store",
+      headers: { ...init?.headers, Authorization: `Bearer ${token}` },
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error ?? "Request failed");
+    return result;
+  }, [user]);
+
   useEffect(() => {
     if (!auth) return;
     return onAuthStateChanged(auth, (nextUser) => { setUser(nextUser); setReady(true); });
@@ -60,19 +75,6 @@ export default function AdminPage() {
     // The authenticated user object is stable enough to trigger initial load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
-
-  async function adminFetch(path: string, init?: RequestInit) {
-    if (!user) throw new Error("Sign in first");
-    const token = await user.getIdToken();
-    const response = await fetch(path, {
-      ...init,
-      cache: "no-store",
-      headers: { ...init?.headers, Authorization: `Bearer ${token}` },
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error ?? "Request failed");
-    return result;
-  }
 
   async function loadProducts() {
     try {
@@ -264,7 +266,7 @@ export default function AdminPage() {
     <StudioNav view={view} onSelect={selectView} open={menuOpen} onOpenChange={setMenuOpen}
       ordersToHandle={orders.filter(needsAttention).length} email={user.email ?? ""} onSignOut={() => void signOut(auth)} />
     <div className={studio.main}>
-      {view === "insights" && <InsightsPanel orders={orders} truncated={ordersTruncated} busy={busy} onRefresh={() => void loadOrders()} />}
+      {view === "insights" && <InsightsPanel orders={orders} truncated={ordersTruncated} busy={busy} onRefresh={() => void loadOrders()} adminFetch={adminFetch} />}
       {view === "products" && (productOpen
         ? <ProductEditor key={originalSlug ?? "new"} editing={editing} setEditing={setEditing} isNew={!originalSlug} message={message} busy={busy}
           onSave={saveProduct} onArchive={archive} onUpload={uploadImages} onBack={() => { setProductOpen(false); setMessage(""); }} />

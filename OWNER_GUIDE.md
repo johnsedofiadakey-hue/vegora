@@ -31,7 +31,7 @@ Everything is done in the **Studio admin** at the website address followed by `/
 
 Only paid orders count. An order counts on the day its payment was confirmed. Press **Refresh** to load new orders.
 
-Visitors (how many people came, from where, on which pages) and adverts are not in the admin. Use the **Google Analytics** and **Meta Events Manager** buttons at the bottom of Insights, and sign in with the account that owns each one.
+**Visitors** shows how many people came, how many visits and pages, and where visits came from, taken from your Google Analytics. The first time, follow the four steps shown in that card (add the address as a **Viewer** in Google Analytics, copy the **Property ID**, paste it, press **Connect**). Adverts and page-by-page detail are in the **Google Analytics** and **Meta Events Manager** buttons at the bottom.
 
 ## Products
 

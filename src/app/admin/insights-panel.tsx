@@ -6,6 +6,7 @@ import { formatGhs } from "@/lib/catalog";
 import { changeLabel, insightsPeriods, summarizeSales, type InsightsOrder, type InsightsPeriod, type RankedRow } from "@/lib/sales-insights";
 import { gaConfigured } from "@/lib/google-analytics";
 import { pixelId } from "@/lib/meta-pixel";
+import { VisitorsCard } from "./visitors-card";
 import styles from "./studio.module.css";
 
 const previousLabel: Record<InsightsPeriod, string> = { today: "yesterday", "7d": "the 7 days before", "30d": "the 30 days before", month: "" };
@@ -22,8 +23,11 @@ function Ranked({ title, rows, unit, empty }: { title: string; rows: RankedRow[]
   </div>;
 }
 
-/** Sales at a glance from the loaded orders, plus links to Google Analytics and Meta for visitors and ads. */
-export function InsightsPanel({ orders, truncated, busy, onRefresh }: { orders: InsightsOrder[]; truncated: boolean; busy: boolean; onRefresh: () => void }) {
+/** Sales at a glance from the loaded orders, visitor numbers from Google Analytics, and links to Google and Meta. */
+export function InsightsPanel({ orders, truncated, busy, onRefresh, adminFetch }: {
+  orders: InsightsOrder[]; truncated: boolean; busy: boolean; onRefresh: () => void;
+  adminFetch: (path: string, init?: RequestInit) => Promise<unknown>;
+}) {
   const [period, setPeriod] = useState<InsightsPeriod>("7d");
   const summary = useMemo(() => summarizeSales(orders, period), [orders, period]);
   const change = changeLabel(summary.salesMinor, summary.previousSalesMinor);
@@ -34,7 +38,7 @@ export function InsightsPanel({ orders, truncated, busy, onRefresh }: { orders: 
       <div><p className={styles.kicker}>Insights</p><h1 id="insights-title">How the shop is doing</h1></div>
       <button type="button" className={styles.secondary} disabled={busy} onClick={onRefresh}><RefreshCw size={15} aria-hidden="true" />Refresh</button>
     </div>
-    <p className={styles.lead}>Sales from paid orders. Visitors and adverts are in Google Analytics and Meta, linked at the bottom.</p>
+    <p className={styles.lead}>Sales from paid orders, and how many people visited. Adverts are in Meta, linked at the bottom.</p>
 
     <div className={styles.periodTabs} role="group" aria-label="Period">
       {insightsPeriods.map((item) => <button type="button" key={item.id} aria-pressed={period === item.id} onClick={() => setPeriod(item.id)}>{item.label}</button>)}
@@ -63,9 +67,11 @@ export function InsightsPanel({ orders, truncated, busy, onRefresh }: { orders: 
       <Ranked title="Where sales came from" rows={summary.sources} unit={["order", "orders"]} empty="No sales in this period yet." />
     </div>
 
+    <VisitorsCard adminFetch={adminFetch} period={period} />
+
     <div className={styles.card}>
-      <h2>Visitors and adverts</h2>
-      <p>Above is where your paying customers came from. How many people visit, including those who do not buy, and which adverts work are measured by Google and Meta. Open them here.</p>
+      <h2>More detail and adverts</h2>
+      <p>For which pages people visit and which adverts work, open Google Analytics or Meta.</p>
       <div className={styles.insightLinks}>
         {gaConfigured && <a className={styles.secondary} href="https://analytics.google.com/analytics/web/" target="_blank" rel="noreferrer">Google Analytics<ArrowUpRight size={15} aria-hidden="true" /></a>}
         {pixelLink && <a className={styles.secondary} href={pixelLink} target="_blank" rel="noreferrer">Meta Events Manager<ArrowUpRight size={15} aria-hidden="true" /></a>}

@@ -134,6 +134,15 @@ Added 29 November 2026.
 - **Admin:** "Came from" on each order; "Where sales came from" on Insights (paid orders, grouped without the campaign name).
 - **Privacy:** the privacy policy should say that the shop notes which advert or site brought a customer and keeps it with their order.
 
+## Visitor numbers on Insights
+
+Added 29 November 2026. The numbers come from the shop's own GA4 property through the **Google Analytics Data API**, which is free; the shop counts nothing itself, so visitors cause no extra database reads or writes and no extra requests.
+
+- **To switch on (once):** enable `analyticsdata.googleapis.com` on project `vegoragh`; in Google Analytics add `firebase-app-hosting-compute@vegoragh.iam.gserviceaccount.com` as **Viewer** (Admin, Property access management); then paste the numeric **Property ID** on the Insights screen and press Connect.
+- **Storage:** `settings/analytics { propertyId }` (one read, remembered 10 minutes).
+- **API:** `GET /api/admin/visitors?period=today|7d|30d|month` and `PUT /api/admin/visitors { propertyId }`, admin only. Google is asked at most once per period every 10 minutes per instance, and only while an admin looks. Rules in `src/lib/visitors.ts` (tests `tests/visitors.test.mjs`); calls in `src/lib/server/visitors.ts`. The access token comes from the platform metadata server with the `analytics.readonly` scope, so no key is stored. This only works on the hosted site (there is no metadata server locally).
+- **Also fixed:** the admin page recreated its request helper on every screen update, so panels reloaded again and again (extra database reads, and unsaved Delivery edits could be replaced). It is now stable.
+
 ## Insights screen
 
 The admin opens on **Insights** (`src/app/admin/insights-panel.tsx`). It is worked out in the browser from the orders the admin already loads (`/api/admin/orders`, newest 200), so it adds no Firestore reads; if more than 200 orders exist, a note says longer periods may miss older sales. The maths is in `src/lib/sales-insights.ts` (tests in `tests/sales-insights.test.mjs`): only `paid` orders count, dated by `paidAt`, in UTC days (Ghana time). Sales = `totalMinor` (delivery included, discounts taken off). It also counts unpaid checkouts and `review_required` orders in the period. The bottom card links to Google Analytics and the Pixel's Meta Events Manager page when those IDs are set. If order volume grows past 200 a month, move this to a server route that reads only the chosen period.
