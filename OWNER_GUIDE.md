@@ -202,7 +202,7 @@ Honest limits: this shows where **orders** came from, not who a visitor is befor
 
 ## The green WhatsApp button
 
-A round green WhatsApp button floats in the bottom corner of every shop page. Tapping it opens WhatsApp with a short message ready to send ("Hello VEGORA, I have a question."). It uses the **WhatsApp number** from **Website text > Contact and footer**. If that field is empty the button is hidden. You can type the number the way people write it (0246 582 579 or +233 24 658 2579); the link adds Ghana's code by itself.
+A round green WhatsApp button floats in the bottom corner of every shop page. Tapping it opens the WhatsApp chat with an empty message box, so customers can write their own message. It uses the **WhatsApp number** from **Website text > Contact and footer**. If that field is empty the button is hidden. You can type the number the way people write it (0246 582 579 or +233 24 658 2579); the link adds Ghana's code by itself.
 
 ## Vouchers (discount codes)
 
