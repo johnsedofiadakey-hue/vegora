@@ -139,7 +139,7 @@ export function CheckoutPage() {
   }
 
   return <div className="checkout-page section-pad">
-    <Link className="checkout-back" href="/cart"><ArrowLeft size={15} /> Back to cart</Link>
+    <div className="checkout-topbar"><Link className="checkout-back" href="/cart"><ArrowLeft size={17} /> Back to cart</Link></div>
     <span className="eyebrow">VEGORA / CHECKOUT</span>
     <h1>Your details</h1>
     {loading ? <p className="checkout-state">Getting checkout ready…</p> : !available ? <div className="checkout-state"><h2>Checkout is not open yet.</h2><p>Please check again soon.</p><Link className="line-link" href="/cart">Back to your cart <ArrowUpRight size={16} /></Link></div> : !items.length ? <div className="checkout-state"><h2>Your cart is empty.</h2><Link className="line-link" href="/men">See the clothes <ArrowUpRight size={16} /></Link></div> :

@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Heart, Menu, Search, ShoppingCart, X } from "lucide-react";
+import { Heart, Home, Menu, PackageSearch, Search, ShoppingBag, ShoppingCart, X } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { Wordmark } from "./wordmark";
 import { useWomenAvailable } from "./collection-availability";
-import { readBag } from "./bag-store";
+import { useBagCount } from "./use-bag-count";
 import { useWishlist } from "./wishlist-store";
 
 const nav = [
@@ -21,20 +21,8 @@ export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [bagCount, setBagCount] = useState(0);
+  const bagCount = useBagCount();
   const savedCount = useWishlist().length;
-
-  useEffect(() => {
-    const update = () => setBagCount(readBag().reduce((total, item) => total + item.quantity, 0));
-    const timer = window.setTimeout(update, 0);
-    window.addEventListener("vegora-bag-change", update);
-    window.addEventListener("storage", update);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("vegora-bag-change", update);
-      window.removeEventListener("storage", update);
-    };
-  }, []);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -76,6 +64,14 @@ export function SiteHeader() {
       {menuOpen && <nav className="mobile-nav" aria-label="Mobile navigation">
         {nav.filter((item) => item.href !== "/women" || womenAvailable).map((item) => <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)}>{item.label}</Link>)}
         <Link href="/about" onClick={() => setMenuOpen(false)}>About VEGORA</Link>
+      </nav>}
+      {bagCount > 0 && pathname !== "/cart" && !pathname.startsWith("/checkout") && <Link className="floating-cart-link" href="/cart" aria-label={`View cart, ${bagCount} ${bagCount === 1 ? "item" : "items"}`}><ShoppingCart size={19} strokeWidth={1.5} aria-hidden="true" /><span>View cart</span><strong aria-hidden="true">{bagCount}</strong></Link>}
+      {!pathname.startsWith("/checkout") && !pathname.startsWith("/product/") && <nav className="mobile-dock" aria-label="Quick navigation">
+        <Link href="/" aria-current={pathname === "/" ? "page" : undefined}><Home size={21} strokeWidth={1.5} aria-hidden="true" /><span>Home</span></Link>
+        <Link href="/new-in" aria-current={pathname === "/new-in" || pathname === "/men" || pathname === "/women" ? "page" : undefined}><ShoppingBag size={21} strokeWidth={1.5} aria-hidden="true" /><span>Shop</span></Link>
+        <Link href="/wishlist" aria-current={pathname === "/wishlist" ? "page" : undefined}><Heart size={21} strokeWidth={1.5} aria-hidden="true" /><span>Saved</span></Link>
+        <Link className="mobile-dock-cart" href="/cart" aria-current={pathname === "/cart" ? "page" : undefined} aria-label={bagCount > 0 ? `Cart, ${bagCount} ${bagCount === 1 ? "item" : "items"}` : "Cart"}><ShoppingCart size={21} strokeWidth={1.5} aria-hidden="true" />{bagCount > 0 && <strong aria-hidden="true">{bagCount}</strong>}<span>Cart</span></Link>
+        <Link href="/track" aria-current={pathname === "/track" ? "page" : undefined}><PackageSearch size={21} strokeWidth={1.5} aria-hidden="true" /><span>Track</span></Link>
       </nav>}
     </>
   );
