@@ -101,6 +101,7 @@ export function organizationJsonLd(origin: string, profiles: string[]) {
 export interface SitemapInput {
   womenAvailable: boolean;
   productSlugs: string[];
+  categorySlugs?: string[];
   /** Paths of delivery, returns, privacy, terms and contact pages that have text. */
   livePolicyPaths: string[];
 }
@@ -110,10 +111,12 @@ export function sitemapPaths(input: SitemapInput): { path: string; priority: num
   const entries: { path: string; priority: number; changeFrequency: "daily" | "weekly" | "monthly" }[] = [
     { path: "/", priority: 1, changeFrequency: "weekly" },
     { path: "/men", priority: 0.9, changeFrequency: "daily" },
+    { path: "/shop", priority: 0.9, changeFrequency: "daily" },
     ...(input.womenAvailable ? [{ path: "/women", priority: 0.9, changeFrequency: "daily" as const }] : []),
     { path: "/new-in", priority: 0.9, changeFrequency: "daily" },
     { path: "/the-edit", priority: 0.6, changeFrequency: "monthly" },
     { path: "/about", priority: 0.5, changeFrequency: "monthly" },
+    ...(input.categorySlugs ?? []).map((slug) => ({ path: `/category/${slug}`, priority: 0.8, changeFrequency: "daily" as const })),
     ...input.productSlugs.map((slug) => ({ path: `/product/${slug}`, priority: 0.8, changeFrequency: "weekly" as const })),
     ...input.livePolicyPaths.map((path) => ({ path, priority: 0.4, changeFrequency: "monthly" as const })),
   ];

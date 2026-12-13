@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Heart, Home, Menu, PackageSearch, Search, ShoppingBag, ShoppingCart, X } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { Wordmark } from "./wordmark";
-import { useWomenAvailable } from "./collection-availability";
+import { usePublishedCategories, useWomenAvailable } from "./collection-availability";
 import { useBagCount } from "./use-bag-count";
 import { useWishlist } from "./wishlist-store";
 
@@ -18,6 +18,7 @@ const nav = [
 
 export function SiteHeader() {
   const womenAvailable = useWomenAvailable();
+  const categories = usePublishedCategories();
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -48,6 +49,7 @@ export function SiteHeader() {
           <Wordmark className="header-wordmark" />
           <nav className="desktop-nav" aria-label="Main navigation">
             {nav.filter((item) => item.href !== "/women" || womenAvailable).map((item) => <Link key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined}>{item.label}</Link>)}
+            {categories.length > 0 && <details className="nav-categories" key={pathname}><summary>Categories</summary><div><Link href="/shop">Shop all</Link>{categories.map((category) => <Link key={category.slug} href={`/category/${category.slug}`} onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>{category.name}</Link>)}</div></details>}
           </nav>
           <div className="header-actions">
             <button className="icon-button" type="button" aria-label={searchOpen ? "Close search" : "Search"} aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}><Search size={22} strokeWidth={1.35} /></button>
@@ -63,12 +65,14 @@ export function SiteHeader() {
       </header>
       {menuOpen && <nav className="mobile-nav" aria-label="Mobile navigation">
         {nav.filter((item) => item.href !== "/women" || womenAvailable).map((item) => <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)}>{item.label}</Link>)}
+        <Link href="/shop" onClick={() => setMenuOpen(false)}>Shop all</Link>
+        {categories.length > 0 && <><span className="mobile-nav-label">Shop by category</span>{categories.map((category) => <Link key={category.slug} href={`/category/${category.slug}`} onClick={() => setMenuOpen(false)}>{category.name}</Link>)}</>}
         <Link href="/about" onClick={() => setMenuOpen(false)}>About VEGORA</Link>
       </nav>}
       {bagCount > 0 && pathname !== "/cart" && !pathname.startsWith("/checkout") && <Link className="floating-cart-link" href="/cart" aria-label={`View cart, ${bagCount} ${bagCount === 1 ? "item" : "items"}`}><ShoppingCart size={19} strokeWidth={1.5} aria-hidden="true" /><span>View cart</span><strong aria-hidden="true">{bagCount}</strong></Link>}
       {!pathname.startsWith("/checkout") && !pathname.startsWith("/product/") && <nav className="mobile-dock" aria-label="Quick navigation">
         <Link href="/" aria-current={pathname === "/" ? "page" : undefined}><Home size={21} strokeWidth={1.5} aria-hidden="true" /><span>Home</span></Link>
-        <Link href="/new-in" aria-current={pathname === "/new-in" || pathname === "/men" || pathname === "/women" ? "page" : undefined}><ShoppingBag size={21} strokeWidth={1.5} aria-hidden="true" /><span>Shop</span></Link>
+        <Link href="/shop" aria-current={pathname === "/shop" || pathname.startsWith("/category/") || pathname === "/new-in" || pathname === "/men" || pathname === "/women" ? "page" : undefined}><ShoppingBag size={21} strokeWidth={1.5} aria-hidden="true" /><span>Shop</span></Link>
         <Link href="/wishlist" aria-current={pathname === "/wishlist" ? "page" : undefined}><Heart size={21} strokeWidth={1.5} aria-hidden="true" /><span>Saved</span></Link>
         <Link className="mobile-dock-cart" href="/cart" aria-current={pathname === "/cart" ? "page" : undefined} aria-label={bagCount > 0 ? `Cart, ${bagCount} ${bagCount === 1 ? "item" : "items"}` : "Cart"}><ShoppingCart size={21} strokeWidth={1.5} aria-hidden="true" />{bagCount > 0 && <strong aria-hidden="true">{bagCount}</strong>}<span>Cart</span></Link>
         <Link href="/track" aria-current={pathname === "/track" ? "page" : undefined}><PackageSearch size={21} strokeWidth={1.5} aria-hidden="true" /><span>Track</span></Link>

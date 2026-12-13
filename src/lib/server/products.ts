@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Audience, Product, ProductInput, ProductTag, ProductVariant } from "../catalog";
+import { categorySlug, type CatalogCategory } from "../categories";
 import { storeDb } from "./firebase-admin";
 import { HttpError } from "./http";
 import { forgetMemo, memo } from "./memo";
@@ -120,6 +121,24 @@ async function searchCatalog(): Promise<Product[]> {
     if (snap.size === 500) throw new HttpError(503, "Search needs a larger catalog index. Please browse collections for now");
     return snap.docs.map((doc) => exposeProduct(readStoredProduct(doc.data())!, false));
   });
+}
+
+export async function listPublishedCategories(): Promise<CatalogCategory[]> {
+  const catalog = await searchCatalog();
+  const bySlug = new Map<string, CatalogCategory>();
+  for (const product of catalog) {
+    if (product.priceMinor === null || !product.images.length || !product.variants.some((variant) => variant.stock > 0)) continue;
+    const slug = categorySlug(product.category);
+    if (slug && !bySlug.has(slug)) bySlug.set(slug, { slug, name: product.category });
+  }
+  return [...bySlug.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function listCategoryProducts(slug: string, limit: number): Promise<Product[]> {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return [];
+  const catalog = await searchCatalog();
+  return catalog.filter((product) => product.priceMinor !== null && product.images.length > 0 && product.variants.some((variant) => variant.stock > 0) && categorySlug(product.category) === slug)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, limit);
 }
 
 export async function searchPublishedProducts(query: string, audience: Audience | null, limit: number): Promise<Product[]> {

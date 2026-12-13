@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import { ArrowLeft, Check, Plus, X } from "lucide-react";
 import type { Audience, Product, ProductInput, ProductStatus, ProductTag } from "@/lib/catalog";
+import type { CatalogCategory } from "@/lib/categories";
 import { formatGhs } from "@/lib/catalog";
 import { ProductAssetsEditor } from "./product-assets-editor";
 import admin from "./admin.module.css";
@@ -26,6 +27,7 @@ function stockText(product: Pick<ProductInput, "variants">): string {
 /** What still stops a product from going live, in the order the admin should fix it. */
 export function publishChecklist(product: ProductInput): { label: string; done: boolean; required: boolean }[] {
   return [
+    { label: "A category", done: Boolean(product.category.trim()), required: true },
     { label: "A photo", done: product.images.length > 0, required: true },
     { label: "A price", done: product.priceMinor !== null && product.priceMinor > 0, required: true },
     { label: "At least one size", done: product.variants.length > 0, required: true },
@@ -79,12 +81,14 @@ export function ProductGrid({ products, busy, onSelect, onNew, onImport }: {
   </section>;
 }
 
-export function ProductEditor({ editing, setEditing, isNew, message, busy, onSave, onArchive, onUpload, onBack }: {
+export function ProductEditor({ editing, setEditing, isNew, message, busy, categories, onCreateCategory, onSave, onArchive, onUpload, onBack }: {
   editing: ProductInput;
   setEditing: Dispatch<SetStateAction<ProductInput>>;
   isNew: boolean;
   message: string;
   busy: boolean;
+  categories: CatalogCategory[];
+  onCreateCategory: (name: string) => Promise<CatalogCategory>;
   onSave: (status: ProductStatus) => Promise<void>;
   onArchive: () => Promise<void>;
   onUpload: (files: File[]) => Promise<void>;
@@ -92,6 +96,9 @@ export function ProductEditor({ editing, setEditing, isNew, message, busy, onSav
 }) {
   const [slugTouched, setSlugTouched] = useState(!isNew);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [categoryMessage, setCategoryMessage] = useState("");
   const checklist = publishChecklist(editing);
   const ready = checklist.every((item) => !item.required || item.done);
   const live = editing.status === "published";
@@ -104,6 +111,15 @@ export function ProductEditor({ editing, setEditing, isNew, message, busy, onSav
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void onSave(editing.status);
+  }
+
+  async function addCategory() {
+    setCategoryMessage("");
+    try {
+      const category = await onCreateCategory(newCategoryName);
+      setEditing((current) => ({ ...current, category: category.name }));
+      setNewCategoryName(""); setAddingCategory(false);
+    } catch (error) { setCategoryMessage(error instanceof Error ? error.message : "Could not create category"); }
   }
 
   return <section className={`${styles.page} ${admin.editor}`} aria-labelledby="product-title">
@@ -134,17 +150,22 @@ export function ProductEditor({ editing, setEditing, isNew, message, busy, onSav
         <label>Price (GH₵)<input type="number" inputMode="decimal" min="0" step="0.01" value={editing.priceMinor === null ? "" : (editing.priceMinor / 100).toFixed(2)} onChange={(e) => setEditing({ ...editing, priceMinor: e.target.value === "" ? null : Math.round(Number(e.target.value) * 100) })} placeholder="0.00" /></label>
       </div>
 
+      <div className={admin.grid}>
+        <label>Collection<select value={editing.audience} onChange={(e) => setEditing({ ...editing, audience: e.target.value as Audience })}><option value="women">Women</option><option value="men">Men</option><option value="unisex">Unisex</option></select></label>
+        <label>Category<select value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.target.value })} required><option value="">Choose a category</option>{categories.map((category) => <option key={category.slug} value={category.name}>{category.name}</option>)}</select>
+          <span className={styles.fieldNote}>Jewelry is ready to use. Categories show in the shop once a product is live and in stock.</span></label>
+      </div>
+      <button type="button" className={styles.linkButton} onClick={() => { setAddingCategory((current) => !current); setCategoryMessage(""); }}>+ Create new category</button>
+      {addingCategory && <div className={styles.inlineCategory}><input aria-label="New category name" value={newCategoryName} onChange={(event) => setNewCategoryName(event.target.value)} placeholder="Category name" minLength={2} maxLength={80} /><button type="button" className={styles.secondary} disabled={busy || newCategoryName.trim().length < 2} onClick={() => void addCategory()}>Create and select</button></div>}
+      {categoryMessage && <p role="alert" className={styles.categoryMessage}>{categoryMessage}</p>}
+
       <ProductAssetsEditor product={editing} onChange={setEditing} onUpload={onUpload} busy={busy} part="sizes" />
       <ProductAssetsEditor product={editing} onChange={setEditing} onUpload={onUpload} busy={busy} part="images" />
 
       <details className={styles.more} open={isNew}>
-        <summary>Description, collection and tags</summary>
+        <summary>Description and tags</summary>
         <div>
           <label>Description<textarea value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} rows={5} maxLength={5000} /></label>
-          <div className={admin.grid}>
-            <label>Collection<select value={editing.audience} onChange={(e) => setEditing({ ...editing, audience: e.target.value as Audience })}><option value="women">Women</option><option value="men">Men</option><option value="unisex">Unisex</option></select></label>
-            <label>Category<input value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.target.value })} placeholder="T-shirts" required /></label>
-          </div>
           <div className={admin.tagsField} role="group" aria-label="Product tags"><span>Tags</span><div>
             {([["new_arrival", "New arrival"], ["best_seller", "Best seller"]] as [ProductTag, string][]).map(([tag, label]) => <label key={tag} className={admin.checkbox}><input type="checkbox" checked={editing.tags.includes(tag)} onChange={(e) => setEditing({ ...editing, tags: e.target.checked ? [...editing.tags, tag] : editing.tags.filter((item) => item !== tag) })} /> {label}</label>)}
             <label className={admin.checkbox}><input type="checkbox" checked={editing.featured} onChange={(e) => setEditing({ ...editing, featured: e.target.checked })} /> Feature on storefront</label>

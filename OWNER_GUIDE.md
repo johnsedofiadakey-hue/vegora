@@ -35,6 +35,8 @@ Only paid orders count. An order counts on the day its payment was confirmed. Pr
 
 ## Products
 
+**Categories:** Open **Categories** in the admin menu to create a category. **Jewelry** is already available. Choose a category in the product editor, or use **Create new category** there. Existing T-shirt categories are kept automatically. A category appears in the shop menu when at least one product in it is published with a photo, price and stock. Jewelry can use **One size** in Sizes & stock.
+
 **Draft or published.** A *draft* is private, so customers cannot see it. A *published* product appears on the site, but only if it has a **price, at least one photo, and at least one size with stock above zero**. This is deliberate: nothing half-finished can go live.
 
 **Adding a product**

@@ -8,11 +8,11 @@ import { previewProducts } from "@/lib/preview-products";
 import { PreviewProductCard } from "./preview-product-card";
 import { WomenOnly } from "./collection-availability";
 
-type CatalogCollectionProps = { audience?: "women" | "men"; query?: string; tag?: "new_arrival" | "best_seller"; limit?: number;
+type CatalogCollectionProps = { audience?: "women" | "men"; query?: string; tag?: "new_arrival" | "best_seller"; categorySlug?: string; limit?: number;
   /** Leave out the preview heading, for pages that already introduce the grid. Cards still say "test price". */
   compact?: boolean };
 
-export function CatalogCollection({ audience, query, tag, limit = 48, compact = false }: CatalogCollectionProps) {
+export function CatalogCollection({ audience, query, tag, categorySlug, limit = 48, compact = false }: CatalogCollectionProps) {
   const [products, setProducts] = useState<Product[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "unavailable">("loading");
 
@@ -22,6 +22,7 @@ export function CatalogCollection({ audience, query, tag, limit = 48, compact = 
     if (audience) params.set("audience", audience);
     if (query) params.set("q", query);
     if (tag) params.set("tag", tag);
+    if (categorySlug) params.set("category", categorySlug);
     fetch(`/api/products?${params}`, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error(`Catalog ${response.status}`);
@@ -30,11 +31,12 @@ export function CatalogCollection({ audience, query, tag, limit = 48, compact = 
       .then((data) => { setProducts(data.products || []); setState("ready"); })
       .catch((error: unknown) => { if ((error as Error).name !== "AbortError") setState("unavailable"); });
     return () => controller.abort();
-  }, [audience, query, tag]);
+  }, [audience, query, tag, categorySlug]);
 
   // Previews (test prices, not for sale) only fill an empty collection; once real pieces are
   // published there, customers see only what they can buy.
   const previewMatches = state === "loading" || products.length > 0 ? [] : previewProducts.filter((product) => {
+    if (categorySlug) return false;
     if (audience && product.audience !== audience) return false;
     if (tag && tag !== "new_arrival") return false;
     if (!query) return true;

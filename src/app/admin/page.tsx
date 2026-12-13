@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import type { Product, ProductInput, ProductStatus } from "@/lib/catalog";
+import { categorySlug, starterCategories, type CatalogCategory } from "@/lib/categories";
 import { adminAuth } from "@/lib/admin-client";
 import { autoSku } from "./product-assets-editor";
 import { ContentEditor } from "./content-editor";
@@ -13,6 +14,7 @@ import { VouchersPanel } from "./vouchers-panel";
 import { InsightsPanel } from "./insights-panel";
 import { StudioNav, type StudioView } from "./studio-nav";
 import { ProductEditor, ProductGrid } from "./products-view";
+import { CategoriesPanel } from "./categories-panel";
 import { OrdersView, needsAttention, type AdminOrder } from "./orders-view";
 import type { FulfillmentEvent, FulfillmentInput } from "@/lib/fulfillment";
 import styles from "./admin.module.css";
@@ -30,6 +32,7 @@ export default function AdminPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
+  const [savedCategories, setSavedCategories] = useState<CatalogCategory[]>(starterCategories);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [ordersTruncated, setOrdersTruncated] = useState(false);
   const [view, setView] = useState<StudioView>("insights");
@@ -71,6 +74,7 @@ export default function AdminPage() {
   useEffect(() => {
     if (!user) return;
     void loadProducts();
+    void loadCategories();
     void loadOrders();
     // The authenticated user object is stable enough to trigger initial load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -85,6 +89,30 @@ export default function AdminPage() {
       setMessage(error instanceof Error ? error.message : "Unable to load products");
     }
   }
+
+  async function loadCategories() {
+    try {
+      const result = await adminFetch("/api/admin/categories") as { categories: CatalogCategory[] };
+      setSavedCategories(result.categories);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to load categories"); }
+  }
+
+  async function createCategory(name: string): Promise<CatalogCategory> {
+    const result = await adminFetch("/api/admin/categories", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }),
+    }) as { category: CatalogCategory };
+    setSavedCategories((current) => [...current.filter((item) => item.slug !== result.category.slug), result.category]);
+    return result.category;
+  }
+
+  const categories = useMemo(() => {
+    const bySlug = new Map(savedCategories.map((category) => [category.slug, category]));
+    for (const product of products) {
+      const slug = categorySlug(product.category);
+      if (slug && !bySlug.has(slug)) bySlug.set(slug, { slug, name: product.category });
+    }
+    return [...bySlug.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [products, savedCategories]);
 
   async function loadOrders() {
     try {
@@ -268,10 +296,11 @@ export default function AdminPage() {
     <div className={studio.main}>
       {view === "insights" && <InsightsPanel orders={orders} truncated={ordersTruncated} busy={busy} onRefresh={() => void loadOrders()} adminFetch={adminFetch} />}
       {view === "products" && (productOpen
-        ? <ProductEditor key={originalSlug ?? "new"} editing={editing} setEditing={setEditing} isNew={!originalSlug} message={message} busy={busy}
+        ? <ProductEditor key={originalSlug ?? "new"} editing={editing} setEditing={setEditing} isNew={!originalSlug} message={message} busy={busy} categories={categories} onCreateCategory={createCategory}
           onSave={saveProduct} onArchive={archive} onUpload={uploadImages} onBack={() => { setProductOpen(false); setMessage(""); }} />
         : <>{message && <div className={studio.pageMessage}><p role="status" className={styles.message}>{message}</p></div>}
           <ProductGrid products={products} busy={busy} onSelect={selectProduct} onNew={newProduct} onImport={() => void importPreviewProducts()} /></>)}
+      {view === "categories" && <>{message && <div className={studio.pageMessage}><p role="alert" className={styles.message}>{message}</p></div>}<CategoriesPanel categories={categories} products={products} onCreate={createCategory} /></>}
       {view === "orders" && <OrdersView orders={orders} products={products} selected={selectedOrder} detailOpen={orderDetailOpen} events={orderEvents}
         message={message} busy={busy} onSelect={(reference) => void selectOrder(reference)} onBack={() => setOrderDetailOpen(false)}
         onRefresh={() => void loadOrders()} onSaveFulfillment={saveFulfillment} onCodAction={codAction} />}

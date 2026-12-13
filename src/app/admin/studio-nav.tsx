@@ -2,14 +2,15 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { ArrowUpRight, ChartNoAxesColumn, FileText, LogOut, Mail, Menu, Package, ShoppingBag, Ticket, Truck, X } from "lucide-react";
+import { ArrowUpRight, ChartNoAxesColumn, FileText, FolderPlus, LogOut, Mail, Menu, Package, ShoppingBag, Ticket, Truck, X } from "lucide-react";
 import styles from "./studio.module.css";
 
-export type StudioView = "insights" | "products" | "orders" | "content" | "signups" | "vouchers" | "delivery";
+export type StudioView = "insights" | "products" | "categories" | "orders" | "content" | "signups" | "vouchers" | "delivery";
 
 const items: { view: StudioView; label: string; icon: typeof Package }[] = [
   { view: "insights", label: "Insights", icon: ChartNoAxesColumn },
   { view: "products", label: "Products", icon: Package },
+  { view: "categories", label: "Categories", icon: FolderPlus },
   { view: "orders", label: "Orders", icon: ShoppingBag },
   { view: "content", label: "Website text", icon: FileText },
   { view: "signups", label: "Sign-ups", icon: Mail },

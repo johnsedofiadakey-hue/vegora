@@ -32,6 +32,18 @@ a { color:inherit; text-decoration:none; }
 .search-panel input { flex:1; min-width:0; padding:14px 4px; border:0; border-bottom:1px solid var(--ink); outline:none; border-radius:0; }
 .search-panel button { padding:14px 22px; border:1px solid var(--ink); background:var(--ink); color:#fff; text-transform:uppercase; letter-spacing:.15em; font-size:11px; }
 .mobile-nav { display:none; }
+.nav-categories { position:relative; }
+.nav-categories summary { list-style:none; cursor:pointer; padding:14px 0; text-transform:uppercase; letter-spacing:.2em; font-size:11px; font-weight:500; }
+.nav-categories summary::-webkit-details-marker { display:none; }
+.nav-categories summary::after { content:" +"; color:var(--accent); }
+.nav-categories[open] summary::after { content:" −"; }
+.nav-categories>div { position:absolute; top:100%; left:-22px; z-index:35; display:grid; min-width:210px; max-height:min(420px,70vh); overflow:auto; padding:12px 22px; background:#fff; border:1px solid var(--line); box-shadow:0 16px 28px #0002; }
+.nav-categories>div a { padding:13px 0; border-bottom:1px solid var(--line); text-transform:none; letter-spacing:.03em; font-size:13px; }
+.nav-categories>div a:last-child { border-bottom:0; }
+.shop-categories { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:35px; }
+.shop-categories a { display:inline-flex; align-items:center; min-height:42px; padding:9px 17px; border:1px solid var(--line); border-radius:999px; font-size:12px; }
+.shop-categories a:hover { border-color:var(--accent); color:var(--accent); }
+.category-page .page-lead h1 { overflow-wrap:anywhere; }
 
 .home-page { position:relative; }
 .gallery-hero { position:sticky; top:0; z-index:0; display:grid; grid-template-columns:24% 36% 40%; height:100svh; min-height:650px; overflow:hidden; background:#fff; }
@@ -344,6 +356,7 @@ a { color:inherit; text-decoration:none; }
   .icon-button { width:38px; height:44px; }
   .mobile-nav { display:flex; position:fixed; z-index:25; inset:70px 0 0; flex-direction:column; gap:0; padding:34px 26px; overflow:auto; background:#fff; }
   .mobile-nav a { display:block; padding:18px 0; border-bottom:1px solid var(--line); font:normal 31px/1.2 var(--serif); }
+  .mobile-nav-label { margin:25px 0 0; color:var(--accent); font-size:10px; letter-spacing:.2em; text-transform:uppercase; }
   .search-panel { position:absolute; top:70px; left:0; right:0; display:grid; grid-template-columns:1fr auto; gap:12px; padding:22px 20px; background:#fff; box-shadow:0 14px 30px #0001; }
   .search-panel label { grid-column:1/-1; }
   .search-panel input { width:100%; }

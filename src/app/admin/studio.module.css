@@ -93,6 +93,16 @@
 .more>div{display:grid;gap:23px;margin-top:22px}
 .saveBar{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:rgba(246,245,242,.94);backdrop-filter:blur(6px);border-top:1px solid var(--line);padding:14px 0;margin-top:8px}
 .confirm{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;background:var(--accent-wash);padding:8px 12px;border-radius:12px}
+.categoryForm{display:grid;gap:9px;max-width:650px;padding:22px;background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:24px}
+.categoryForm label{font-size:13px;font-weight:600}
+.categoryForm>div,.inlineCategory{display:flex;gap:10px;flex-wrap:wrap}
+.categoryForm input,.inlineCategory input{min-width:200px;flex:1;padding:11px 13px;border:1px solid #bdbab7;border-radius:7px;font-size:16px}
+.categoryMessage{font-size:13px;color:var(--accent);line-height:1.5}
+.categoryList{list-style:none;margin:0;padding:0;display:grid;gap:10px;max-width:650px}
+.categoryList li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:10px;padding:17px 20px}
+.categoryList strong{font-size:15px}
+.categoryList span{font-size:12px;color:var(--muted)}
+.inlineCategory{margin:8px 0 18px}
 
 /* Orders */
 .ordersPage{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:clamp(24px,3vw,44px);max-width:1280px;align-items:start}

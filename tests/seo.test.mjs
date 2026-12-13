@@ -82,7 +82,9 @@ test("descriptions are cut on a word and never exceed the limit", () => {
 test("the sitemap lists only pages that exist, once each", () => {
   const paths = (input) => sitemapPaths(input).map((entry) => entry.path);
   const base = { womenAvailable: false, productSlugs: [], livePolicyPaths: [] };
-  assert.deepEqual(paths(base), ["/", "/men", "/new-in", "/the-edit", "/about"]);
+  assert.deepEqual(paths(base), ["/", "/men", "/shop", "/new-in", "/the-edit", "/about"]);
+  assert.ok(paths({ ...base, categorySlugs: ["jewelry"] }).includes("/category/jewelry"));
+  assert.equal(paths(base).includes("/category/jewelry"), false);
   assert.ok(paths({ ...base, womenAvailable: true }).includes("/women"));
   assert.equal(paths(base).includes("/women"), false);
   assert.deepEqual(paths({ ...base, productSlugs: ["a-tee", "a-tee", "b-tee"] }).filter((path) => path.startsWith("/product/")), ["/product/a-tee", "/product/b-tee"]);
