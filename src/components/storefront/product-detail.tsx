@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, ArrowUpRight, Minus, Plus } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Minus, PackageCheck, Plus, Truck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { addToBag } from "./bag-store";
 import { cedis, trackPixel } from "@/lib/meta-pixel";
@@ -87,6 +87,7 @@ export function ProductDetail({ slug }: { slug: string }) {
         <p className="stock-note">{!product.variants.length ? "Sizes coming soon" : !hasAvailableSize ? "Sold out" : !chosenVariant ? "Choose a size first" : `${chosenVariant.stock} available in this size`}</p>
         <div className="quantity-picker"><span>Quantity</span><div><button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity(Math.max(1, quantity - 1))}><Minus size={16} /></button><strong>{quantity}</strong><button type="button" aria-label="Increase quantity" disabled={!chosenVariant || quantity >= chosenVariant.stock} onClick={() => setQuantity(Math.min(chosenVariant?.stock || 1, quantity + 1))}><Plus size={16} /></button></div></div>
         <button className="add-bag-button" type="button" disabled={!canAdd} onClick={add}>{canAdd ? "Add to cart" : hasAvailableSize ? "Select a size" : "Sold out"} <ArrowUpRight size={18} /></button><p className="product-feedback" role="status">{feedback}</p>
+        <div className="product-assurance" aria-label="Shopping information"><p><Truck size={18} strokeWidth={1.4} aria-hidden="true" />Delivery fee shown before payment</p><p><PackageCheck size={18} strokeWidth={1.4} aria-hidden="true" />Track with your order number</p></div>
       </>}
       {!isPreview && <div className="product-disclosure"><h2>Details</h2><p>{product.description}</p></div>}
     </div>
